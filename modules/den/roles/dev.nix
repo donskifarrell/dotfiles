@@ -23,6 +23,7 @@
     dev.tools.direnv
     dev.tools.distrobox
     dev.tools.herdr
+    dev.tools.herdr.app
     dev.tools.scoite
     dev.tools.trippy
   ];

@@ -279,6 +279,12 @@ Gotchas (easy to forget):
   interactive `ssh scoite-<name>` `exec`s straight into herdr, so detaching ends the ssh session. A non-herdr shell (the
   serial console, a VS Code terminal) still lands in a plain fish in `/workspace`.
 
+## Herdr phone app (herdr-core)
+
+**Full reference: [docs/herdr-mobile.md](docs/herdr-mobile.md)** — `dev.tools.herdr` also installs `herdr-core`
+(`hc`) on abhaile + `dev` guests. Separate runtime from the herdr TUI: TUI panes never reach the phone, only `hc run`
+terminals. Phone → abhaile over Tailscale SSH; guests via `hc machine add scoite-<name>` on abhaile (hub).
+
 ## Collie — herdr on the phone, from a sandbox
 
 **Full reference: [docs/collie.md](docs/collie.md)** (setup guide incl. phone + voice). `dev.tools.collie` puts the

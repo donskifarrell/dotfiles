@@ -1,11 +1,15 @@
 # herdr (herdr.dev) — terminal multiplexer for coding-agent sessions, from
-# numtide's nix-ai-tools flake (not nixpkgs).
+# numtide's nix-ai-tools flake (not nixpkgs). Included by roles/dev.nix (host)
+# and the `dev` tier in roles/sandbox.nix (+ autostart).
 #
-# **Included by nothing since 2026-08-26 (df's call).** The aspect is kept
-# intact so re-enabling it is one `includes` line — add `dev.tools.herdr` to
-# roles/dev.nix for the host, and `dev.tools.herdr` +
-# `dev.tools.herdr.autostart` to the `dev` tier in roles/sandbox.nix for
-# guests. If you do bring the autostart back in a sandbox, remember that
+# Also installs herdr-core (`hc`/`herdr-core`): a SEPARATE runtime from the
+# herdr TUI's server — the Herdr phone app talks only to it (ssh → `herdr-core
+# connect`, core auto-starts as a systemd user unit). TUI panes never show on
+# the phone; only terminals started via `hc run`. Guests aren't on the tailnet,
+# so the phone reaches them through abhaile's core: `hc machine add
+# scoite-<name>` there (runtime state, not declarative). docs/herdr-mobile.md.
+#
+# If you change the sandbox autostart, remember that
 # herdr's *own* `terminal.new_cwd` policy decides where a pane starts (it
 # defaults to $HOME regardless of the launching shell's cwd) and that it
 # persists its session in ~/.config/herdr/session.json on the guest's home
@@ -20,7 +24,19 @@
     homeManager =
       { pkgs, ... }:
       {
-        home.packages = [ inputs.nix-ai-tools.packages.${pkgs.stdenv.hostPlatform.system}.herdr ];
+        home.packages = with inputs.nix-ai-tools.packages.${pkgs.stdenv.hostPlatform.system}; [
+          herdr
+          herdr-core
+        ];
+      };
+
+    # Herdr desktop app (GUI client of herdr-core: spaces, inbox; spaces also
+    # sync to the phone). abhaile only, via roles.dev — needs a desktop session
+    # + Vulkan, so never in the headless sandbox tier.
+    app.homeManager =
+      { pkgs, ... }:
+      {
+        home.packages = [ inputs.nix-ai-tools.packages.${pkgs.stdenv.hostPlatform.system}.herdr-app ];
       };
 
     # Startup multiplexer for sandbox guests (roles.sandbox.dev): interactive
