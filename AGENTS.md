@@ -191,7 +191,7 @@ the vault is the guest's only writable host view). Follow-ups + phone→agent/Te
 
 ## Jailed Pi (abhaile)
 
-[docs/jailed-pi.md](docs/jailed-pi.md) — `pi` selects dotfiles, BBM or basic tooling from the launch directory. Full writable shared `~/.pi`; no host Nix daemon. Use scoite for full Nix builds or a separate trust boundary. No herdr changes.
+[docs/jailed-pi.md](docs/jailed-pi.md) — `pi` selects dotfiles, BBM or basic tooling from the launch directory. Full writable shared `~/.pi`; no host Nix daemon. Use scoite for full Nix builds or a separate trust boundary. Any dir under home/`/tmp` except home itself and secret stores (`~/.ssh`, `~/.gnupg`, `~/.config/sops`, keyrings + parents). **herdr-core socket + `hc` are bound in when a core runs, so `hc run` escapes the jail** (df's choice, for delegation). Pi agent rules use `hc`, not the herdr TUI CLI.
 
 ## Sandboxed microVMs for agents — `scoite` (abhaile)
 

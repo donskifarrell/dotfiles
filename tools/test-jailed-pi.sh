@@ -5,7 +5,7 @@ pi=$(nix build --no-link --print-out-paths .#pi-jailed)/bin/pi
 home=$(mktemp -d "$PWD/.jail-test.XXXXXXXX")
 trap 'rm -rf -- "$home"' EXIT
 export HOME="$home"
-mkdir -p "$HOME"/{.pi,.dotfiles/sub,dev/bbm/sub,third-party,.ssh}
+mkdir -p "$HOME"/{.pi,.dotfiles/sub,dev/bbm/sub,third-party,.ssh,.config/app}
 touch "$HOME/.ssh/host-only"
 cp -P .pre-commit-config.yaml "$HOME/.dotfiles/"
 cat > "$HOME/.pi/probe.mjs" <<'JS'
@@ -15,7 +15,7 @@ export default function () {
   process.exit(0);
 }
 JS
-for project in .dotfiles dev/bbm third-party; do
+for project in .dotfiles dev/bbm third-party .config/app; do
   root="$HOME/$project"
   cat > "$root/probe.sh" <<'SH'
 test ! -e "$HOME/.ssh/host-only"
@@ -43,8 +43,11 @@ test "$CGO_ENABLED" = 0
 SH
       ;;
     third-party) echo 'git --version; if command -v go; then exit 1; fi' >> "$root/probe.sh" ;;
+    .config/app) echo 'hc --version' >> "$root/probe.sh" ;;
   esac
-  (cd "${root}/$(test "$project" = third-party || echo sub)" && "$pi" --offline -ne -e "$HOME/.pi/probe.mjs" --no-session -p test)
+  (cd "${root}/$(case $project in third-party | .config/*) ;; *) echo sub ;; esac)" && "$pi" --offline -ne -e "$HOME/.pi/probe.mjs" --no-session -p test)
 done
-test "$(wc -l < "$HOME/.pi/seen")" -eq 3
-if (cd "$HOME" && "$pi" --version); then exit 1; fi
+test "$(wc -l < "$HOME/.pi/seen")" -eq 4
+for refused in "$HOME" "$HOME/.ssh" "$HOME/.config"; do
+  if (cd "$refused" && "$pi" --version); then exit 1; fi
+done

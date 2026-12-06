@@ -44,12 +44,22 @@
           config.allowUnfree = true;
         }
       );
+      ai = inputs.nix-ai-tools.packages.${system};
       jail =
         name: packages: env:
         makeJailedPi {
           inherit name env;
-          pkg = inputs.nix-ai-tools.packages.${system}.pi;
+          pkg = ai.pi;
           enableNix = false;
+          # herdr-core terminal identity, cleanup scope and Pi's resume token.
+          fwdEnv = [
+            "HC_TERMINAL_ID"
+            "HC_TERMINAL_SOCKET"
+            "HC_SESSION"
+            "HC_SCOPE"
+            "HC_RUNTIME"
+            "OSC7577_TOKEN"
+          ];
           baseJailOptions = [
             perms.network
             perms.time-zone
@@ -58,10 +68,19 @@
             pkgs.nodejs
             pkgs.file
             pkgs.fd
+            ai.herdr-core
           ]
           ++ packages;
           extraJailOptions = [
             (perms.ro-bind "${pkgs.coreutils}/bin/env" "/usr/bin/env")
+            # Deliberate escape hatch (df's choice): the core socket lets `hc run`
+            # start any command on the host, unjailed. Bound only if a core runs.
+            (perms.add-runtime ''
+              hc_run="''${XDG_RUNTIME_DIR:-/run/user/$UID}"
+              if [ -d "$hc_run/herdr-core" ]; then
+                RUNTIME_ARGS+=(--bind "$hc_run/herdr-core" "$hc_run/herdr-core" --setenv XDG_RUNTIME_DIR "$hc_run")
+              fi
+            '')
           ];
         };
       basic = jail "pi-basic" [ ] { };
@@ -109,10 +128,11 @@
             case "$PWD/" in
               "$HOME/.dotfiles/"*) cd -- "$HOME/.dotfiles"; exec ${dotfiles}/bin/pi-dotfiles "$@" ;;
               "$HOME/dev/bbm/"*) cd -- "$HOME/dev/bbm"; exec ${app}/bin/pi-bbm "$@" ;;
-              "$HOME/"|"$HOME/".*|/tmp/) ;;
+              # Cwd is mounted writable: refuse home, /tmp and secret stores (+ their parents).
+              "$HOME/"|/tmp/|"$HOME/.ssh/"*|"$HOME/.gnupg/"*|"$HOME/.config/"|"$HOME/.config/sops/"*|"$HOME/.local/"|"$HOME/.local/share/"|"$HOME/.local/share/keyrings/"*) ;;
               "$HOME/"*|/tmp/*) exec ${basic}/bin/pi-basic "$@" ;;
             esac
-            echo 'pi: choose a project directory under home or /tmp, not home or a private config directory' >&2
+            echo 'pi: choose a directory under home or /tmp, not home itself or a secret store (~/.ssh, ~/.gnupg, ~/.config/sops, keyrings)' >&2
             exit 2
           '';
         };
