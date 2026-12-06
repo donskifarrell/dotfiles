@@ -16,6 +16,12 @@ of TASKS.md/GOAL.md, describe them as if live — read those as history. Nothing
 | --- | --- | --- | --- |
 | P1 | Desktop Transmission + small legal torrent | Done: installed + activated; legal file verified | GTK 4.1.3; defaults ~/Downloads/transmission; peer-only Sintel subtitle reached completion and matches official content; test engine stopped, no daemon/RPC/router mapping. Extra forced-recheck state assertion not passed; see .pi/workflow/tasks/004-transmission.md and docs/torrents.md for evidence/limits. |
 
+## Jailed Pi rollout
+
+| Priority | Item | Status | Acceptance / next action |
+| --- | --- | --- | --- |
+| P1 | Verify jailed Pi in daily use before retiring any scoite instance | Awaiting host activation and interactive use | Follow [docs/jailed-pi.md](docs/jailed-pi.md); check both provider logins, existing extensions, BBM development processes and the host-to-VM full Nix check. Keep scoite until these pass. |
+
 ## Open
 
 ### 1. Re-benchmark LLM backends after each `nix flake update`

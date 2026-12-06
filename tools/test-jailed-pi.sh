@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Run from the dotfiles root. No provider, real Pi profile or live BBM data needed.
+set -euo pipefail
+pi=$(nix build --no-link --print-out-paths .#pi-jailed)/bin/pi
+home=$(mktemp -d "$PWD/.jail-test.XXXXXXXX")
+trap 'rm -rf -- "$home"' EXIT
+export HOME="$home"
+mkdir -p "$HOME"/{.pi,.dotfiles/sub,dev/bbm/sub,third-party,.ssh}
+touch "$HOME/.ssh/host-only"
+cp -P .pre-commit-config.yaml "$HOME/.dotfiles/"
+cat > "$HOME/.pi/probe.mjs" <<'JS'
+import { execFileSync } from 'node:child_process';
+export default function () {
+  execFileSync('bash', ['-eu', 'probe.sh'], { stdio: 'inherit' });
+  process.exit(0);
+}
+JS
+for project in .dotfiles dev/bbm third-party; do
+  root="$HOME/$project"
+  cat > "$root/probe.sh" <<'SH'
+test ! -e "$HOME/.ssh/host-only"
+test ! -e /nix/var/nix/daemon-socket/socket
+test -z "${SSH_AUTH_SOCK-}"
+if command -v bbm-deploy; then exit 1; fi
+printf '%s\n' "$PWD" >> "$HOME/.pi/seen"
+SH
+  case $project in
+    .dotfiles)
+      git -C "$root" init -q
+      echo '{ x = 1; }' > "$root/example.nix"
+      git -C "$root" add example.nix
+      echo 'nix-instantiate --store dummy:// --parse example.nix >/dev/null; treefmt example.nix; prek run --all-files' >> "$root/probe.sh" ;;
+    dev/bbm)
+      echo 'package main; func main() {}' > "$root/main.go"
+      cat >> "$root/probe.sh" <<'SH'
+go run main.go
+pnpm --version
+bun --version
+sqlc version
+gradle --version >/dev/null
+test -x "$ANDROID_HOME/build-tools/35.0.0/aapt2"
+test "$CGO_ENABLED" = 0
+SH
+      ;;
+    third-party) echo 'git --version; if command -v go; then exit 1; fi' >> "$root/probe.sh" ;;
+  esac
+  (cd "${root}/$(test "$project" = third-party || echo sub)" && "$pi" --offline -ne -e "$HOME/.pi/probe.mjs" --no-session -p test)
+done
+test "$(wc -l < "$HOME/.pi/seen")" -eq 3
+if (cd "$HOME" && "$pi" --version); then exit 1; fi

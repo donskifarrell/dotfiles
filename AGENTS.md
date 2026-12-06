@@ -189,6 +189,10 @@ Gotchas (easy to forget):
 sync to Android) pushes to a private GitHub repo, and the isolated agent = `scoite ~/vaults/main` (abbr `vault-agent`;
 the vault is the guest's only writable host view). Follow-ups + phone→agent/Telegram sketches: TODO.md item 17.
 
+## Jailed Pi (abhaile)
+
+[docs/jailed-pi.md](docs/jailed-pi.md) — `pi` selects dotfiles, BBM or basic tooling from the launch directory. Full writable shared `~/.pi`; no host Nix daemon. Use scoite for full Nix builds or a separate trust boundary. No herdr changes.
+
 ## Sandboxed microVMs for agents — `scoite` (abhaile)
 
 **Full reference: [docs/microvm-sandbox.md](docs/microvm-sandbox.md)** — `scoite` (alias `sc`)

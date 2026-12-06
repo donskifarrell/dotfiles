@@ -65,6 +65,13 @@
       flake = false;
     };
     import-tree.url = "github:vic/import-tree";
+    jailed-agents = {
+      url = "github:andersonjoseph/jailed-agents";
+      inputs = {
+        llm-agents.follows = "nix-ai-tools";
+        nixpkgs.follows = "nixpkgs";
+      };
+    };
     microvm = {
       url = "github:microvm-nix/microvm.nix";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
