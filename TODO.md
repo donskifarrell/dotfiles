@@ -350,6 +350,16 @@ manual, in order, all in [docs/collie.md](docs/collie.md): enable tailnet HTTPS 
 port, microphone/Whistle on the phone, collie surviving herdr detach with linger. Optional later: Web Push
 (`collie push-keys`).
 
+### 20. Rex macOS VM follow-ups (built 2026-12-05; docs/rex-macos.md)
+
+| Priority | Item | Status | Acceptance / next action |
+| --- | --- | --- | --- |
+| P1 | df acceptance test | Open | `rex-mac`; use Rex on host sessions; copy/paste both ways incl. into a native Wayland app (unverified); finish Rex's own "Get Started" onboarding; dismiss the guest's "App Background Activity" banner. |
+| P2 | Change guest password | Open | `rex-mac ssh passwd`; update `~/.local/share/rex-mac/guest-password` and regenerate `/etc/kcpassword` (recipe in docs/rex-macos.md step 5) — the current one was echoed into an agent transcript once. |
+| P2 | Fold into Nix | Open | Den aspect (homeManager) for `tools/rex-mac` + desktop entry + `socat`/`xclip`/rex flake input (`https://pkgs.superlogical.com/rex/nix/stable.tar.gz`, `services.rex` HM module for a persistent host server). reims-vgpu itself stays imperative unless packaged (cargo nightly + git deps + vendored QEMU). |
+| P3 | Default server for new Rex windows | Open | Check whether new Rex windows land on the guest's local server; if so find a Rex setting to prefer `10.0.3.100`. |
+| P3 | Native Linux client | Watch | Superlogical says a Linux client is in development (Windows alpha by invite). When it ships, delete the VM (`rex-mac delete rexmac`), `~/dev/reims-vgpu`, `~/.cargo`, `~/.rustup`, `~/.local/share/{reims-ctl,rex-mac}`. |
+
 ## Done
 
 - 2026-09-08 — **omp and paseo dropped** (df moved to `pi` + `herdr`). Removed: the `dev.tools.omp-auth-broker` aspect

@@ -1,0 +1,8 @@
+#!/bin/sh
+# QEMU slirp guestfwd target (rexmac's 2nd NIC): one run per guest TCP connection to 10.0.3.100:7297.
+# Pipes it to df's personal Rex server socket, so the server sees uid 1000 by peer creds: no TCP
+# listener, no --allow-anonymous, no sshd key on the host. Nothing but that VM can reach it.
+S="$HOME/.local/share/rex-mac"
+sock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/rex/server.sock"
+[ -S "$sock" ] || "$S/rex/bin/rex" server start >/dev/null 2>&1
+exec "$S/socat/bin/socat" - "UNIX-CONNECT:$sock"

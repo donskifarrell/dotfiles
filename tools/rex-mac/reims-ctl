@@ -1,0 +1,10 @@
+#!/bin/sh
+# reims-ctl outside its nix-shell. NixOS has no /usr/lib: hand QEMU its dlopen()ed libs (vulkan
+# loader, SDL3 wayland/x11, VA-API, audio), and point the GPU probe at the system Vulkan ICDs, which
+# it only finds via XDG_DATA_DIRS. runtime-libs is written at build time (docs/rex-macos.md);
+# its store paths are GC-rooted by ~/dev/reims-vgpu/.nix/shell-gcroot.
+S="$HOME/.local/share/rex-mac"
+LD_LIBRARY_PATH="$(cat "$S/runtime-libs")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+XDG_DATA_DIRS="/run/opengl-driver/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export LD_LIBRARY_PATH XDG_DATA_DIRS
+exec "$HOME/.cargo/bin/reims-ctl" "$@"

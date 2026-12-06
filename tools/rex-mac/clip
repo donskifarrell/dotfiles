@@ -1,0 +1,32 @@
+#!/bin/sh
+# Two-way text clipboard sync: host (GNOME, via XWayland's CLIPBOARD) <-> rexmac's pasteboard, over
+# the guest's ssh. Both sides poll every 0.5 s. xclip, not wl-paste: Mutter has no data-control
+# protocol, so wl-paste would map a focus-stealing window on every poll.
+# A copy echoes back once, then stops: each side skips content equal to what it last saw.
+# shortcut: text only, last writer wins within 0.5 s; images/files are not synced.
+S="$HOME/.local/share/rex-mac"
+umask 077 # .clip.* hold clipboard contents
+export DISPLAY="${DISPLAY:-:0}"
+X="$S/xclip/bin/xclip"
+g() { ssh -o ControlPath=none -o IdentityAgent=none -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 \
+  -o UserKnownHostsFile="$S/known_hosts" -i "$S/guest_ed25519" -p 2242 df@127.0.0.1 "$@"; }
+
+# guest -> host: the guest prints one base64 line per pasteboard change
+g 'l=$(pbpaste | base64); while sleep 0.5; do c=$(pbpaste | base64); [ "$c" = "$l" ] || { l=$c; echo "$c"; }; done' |
+  while read -r b; do
+    printf %s "$b" | base64 -d >"$S/.clip.in"
+    flock -o "$S/.clip.lock" sh -c 'cp "$1/.clip.in" "$1/.clip.last" && "$2" -selection clipboard -i <"$1/.clip.in"' _ "$S" "$X"
+  done &
+gp=$!
+trap 'kill $gp 2>/dev/null; exit' INT TERM EXIT
+
+# host -> guest; ends when the guest side does (VM stopped)
+"$X" -selection clipboard -o >"$S/.clip.last" 2>/dev/null
+# -o: xclip -i forks a selection owner that must not inherit (and hold) the lock fd.
+# read+compare+record under the same lock as the guest->host writer, so a stale host read can't
+# overwrite a guest copy that landed in between
+while sleep 0.5 && kill -0 $gp 2>/dev/null; do
+  flock -o "$S/.clip.lock" sh -c '"$2" -selection clipboard -o >"$1/.clip.now" 2>/dev/null &&
+    ! cmp -s "$1/.clip.now" "$1/.clip.last" && cp "$1/.clip.now" "$1/.clip.last"' _ "$S" "$X" || continue
+  g pbcopy <"$S/.clip.now" || break
+done

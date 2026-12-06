@@ -1,0 +1,12 @@
+#!/bin/sh
+# Unattended-GUI helper used for the install: step "<qmpctl args>;<qmpctl args>" [wait] [scale]
+# runs each action, waits, writes a fresh screenshot (unique name) and prints its path.
+here=$(dirname "$(readlink -f "$0")")
+D="$HOME/.local/share/rex-mac/shots"; mkdir -p "$D"
+Q="python3 $here/qmpctl.py"
+# no eval: actions are split on blanks only (set -f: no globbing), so typed text is never run by the host shell
+set -f
+echo "$1" | tr ';' '\n' | while read -r a; do [ -n "$a" ] && $Q $a && sleep 0.7; done
+sleep "${2:-3}"
+n=$(cat "$D/.n" 2>/dev/null || echo 100); n=$((n + 1)); echo $n >"$D/.n"
+$Q shot "$D/s$n.png" "${3:-2}" >/dev/null && echo "$D/s$n.png"

@@ -393,6 +393,26 @@ Gotchas (easy to forget):
 - Inference is **manual-start only**: `sudo systemctl start llama-cpp` when needed, `sudo systemctl stop llama-cpp`
   before gaming. Restart is not a gaming guard: the next API request can reload a model.
 
+## Rex for Mac in a macOS VM (abhaile)
+
+**Full reference: [docs/rex-macos.md](docs/rex-macos.md)** — `rex-mac` (or the "Rex (macOS VM)" app entry)
+starts a reims-vgpu QEMU macOS 26 guest (`rexmac`) whose only job is Rex.app; Rex's sessions run on abhaile's own
+Rex server. Imperative, outside Nix: scripts in `tools/rex-mac/`, state in `~/.local/share/rex-mac/`, build in
+`~/dev/reims-vgpu`.
+
+Gotchas (easy to forget):
+
+- Metal is the hard requirement (Rex = libghostty). Only reims-vgpu's paravirtual GPU gives a QEMU macOS guest
+  Metal here; quickemu/OSX-KVM's emulated GPUs fail with `NoMetalDevice`, and macOS has no RX 9070 driver.
+- Always run `reims-ctl` via `tools/rex-mac/reims-ctl`: bare, it finds no GPU (ICDs under
+  `/run/opengl-driver/share`) and QEMU can't dlopen libvulkan. Rebuild/update only inside its `nix-shell`.
+- Host↔guest Rex link = 2nd NIC `restrict=on` + slirp `guestfwd` 10.0.3.100:7297 → `tools/rex-mac/bridge` →
+  `/run/user/1000/rex/server.sock` (peer-cred auth). No host listener; but the guest can run anything as df.
+- Guest sshd is key-only on `127.0.0.1:2242` because scoite guests reach host loopback via SLIRP 10.0.2.2.
+- Not a per-window "Coherence" mode: one host window = Rex fullscreen. The window grabs all keys; Ctrl+Alt+Super
+  releases them. Clipboard is a text-only xclip/pbcopy poll loop (`tools/rex-mac/clip`).
+- macOS runs outside Apple's licence (non-Apple hardware); guest password is in `~/.local/share/rex-mac/`.
+
 ## nixpkgs wiring (single source since 2026-07-03)
 
 Hosts build **entirely** from `inputs.nixpkgs` (Den does `pkgs = inputs.nixpkgs.legacyPackages`, and nixosSystem modules

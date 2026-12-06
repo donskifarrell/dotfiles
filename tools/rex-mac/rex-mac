@@ -1,0 +1,30 @@
+#!/bin/sh
+# Rex for Mac on NixOS: a reims-vgpu macOS VM ("rexmac") whose only job is Rex.app, whose sessions
+# live on this host's Rex server (guest 10.0.3.100:7297 -> ./bridge -> unix socket). docs/rex-macos.md
+# rex-mac            start it (window opens; macOS auto-logs in, Rex opens fullscreen) + clipboard sync
+# rex-mac stop       ask macOS to shut down
+# rex-mac clip       run the clipboard sync in the foreground (start runs it in the background)
+# rex-mac ssh [...]  shell in the guest (key-only Remote Login on 127.0.0.1:2242)
+# rex-mac <cmd>      any other reims-ctl command (show, set, list, logs, ...)
+here=$(dirname "$(readlink -f "$0")")
+S="$HOME/.local/share/rex-mac"
+case "${1:-start}" in
+  start)
+    if "$here/reims-ctl" list | awk '$1=="rexmac"{print $2}' | grep -qx running; then
+      echo "rexmac is already running: switch to its window (Ctrl+Alt+Super frees the keyboard)"
+      exit 0
+    fi
+    "$here/reims-ctl" start rexmac || exit
+    # clipboard sync once the guest's sshd answers (boot takes ~30-60 s)
+    setsid sh -c 'for i in $(seq 60); do sleep 3; "$0/rex-mac" ssh true 2>/dev/null && exec "$0/clip"; done' "$here" \
+      >"$S/clip.log" 2>&1 </dev/null &
+    ;;
+  clip) exec "$here/clip" ;;
+  stop) exec "$here/reims-ctl" stop rexmac ;;
+  ssh)
+    shift
+    exec ssh -o ControlPath=none -o BatchMode=yes -o ConnectTimeout=5 -o IdentityAgent=none -o IdentitiesOnly=yes \
+      -i "$S/guest_ed25519" -o UserKnownHostsFile="$S/known_hosts" -p 2242 df@127.0.0.1 "$@"
+    ;;
+  *) exec "$here/reims-ctl" "$@" ;;
+esac
