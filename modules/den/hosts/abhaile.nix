@@ -105,7 +105,7 @@ in
         # This must be a *packages set* (`linuxPackages_<maj>_<min>`, i.e.
         # `linuxKernel.packages.linux_7_2`); `linuxKernel.kernels.linux_7_2`
         # is the bare kernel derivation and fails to evaluate here.
-        boot.kernelPackages = pkgs.linuxPackages_7_2;
+        boot.kernelPackages = pkgs.linuxPackages_7_3;
 
         users.users.root.openssh.authorizedKeys.keys = [ authorizedKey ];
 
