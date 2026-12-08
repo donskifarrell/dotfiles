@@ -28,6 +28,13 @@ of TASKS.md/GOAL.md, describe them as if live — read those as history. Nothing
 | --- | --- | --- | --- |
 | P1 | Verify jailed Pi in daily use before retiring any scoite instance | Awaiting host activation and interactive use | Follow [docs/jailed-pi.md](docs/jailed-pi.md); check both provider logins, existing extensions, BBM development processes and the host-to-VM full Nix check. Keep scoite until these pass. |
 
+## Pi config cleanup (2026-12-08)
+
+| Priority | Item | Status | Acceptance / next action |
+| --- | --- | --- | --- |
+| P1 | Activate + smoke-test the clean Pi config | Applied live by hand; adversary routing verified both ways; HM activation not yet run | `git add modules/den/aspects/apps/_pi docs/pi.md`, `nixos-rebuild switch`, restart Pi. Check footer usage line, `/autoresume status`, one `/compact` via pi-vcc. Unverified until a real limit stop: handoff + usage-based wait. See [docs/pi.md](docs/pi.md). |
+| P3 | Revisit dropped Pi extras | Noted, not added | Table in docs/pi.md (blackhole, grill-deliverables, prompt-file, hc delegation, old usage-guard). Re-add one only after a concrete need. |
+
 ## Open
 
 ### 1. Re-benchmark LLM backends after each `nix flake update`

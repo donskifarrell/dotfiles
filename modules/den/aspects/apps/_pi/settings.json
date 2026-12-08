@@ -1,0 +1,39 @@
+{
+  "packages": [
+    "npm:@juicesharp/rpiv-ask-user-question@2.15.0",
+    "npm:@ff-labs/pi-fff@0.11.0",
+    "npm:@gotgenes/pi-anthropic-auth@3.5.0",
+    "npm:pi-web-access@0.47.0",
+    "npm:pi-stats-dashboard@0.1.3",
+    "git:github.com/DietrichGebert/ponytail@96608e078b2d5ea607c5c3b8b5a54d1c1fba6846",
+    "git:github.com/sting8k/pi-vcc@fd079ae3f3bbad9bc1bc3e455474a3100d841f0d",
+    "packages/providers"
+  ],
+  "defaultTools": ["+codemode"],
+  "enabledModels": [
+    "anthropic/claude-opus-5-5",
+    "anthropic/claude-sonnet-5-5",
+    "openai-codex/gpt-6.2-sol",
+    "openai-codex/gpt-6.1-terra"
+  ],
+  "steeringMode": "all",
+  "followUpMode": "all",
+  "autoresume": {
+    "handoff": {
+      "anthropic/claude-opus-5-5": "openai-codex/gpt-6.2-sol",
+      "anthropic/claude-sonnet-5-5": "openai-codex/gpt-6.1-terra",
+      "openai-codex/gpt-6.2-sol": "anthropic/claude-opus-5-5",
+      "openai-codex/gpt-6.1-terra": "anthropic/claude-sonnet-5-5"
+    }
+  },
+  "routing": {
+    "frontier": {
+      "anthropic": "anthropic/claude-opus-5-5",
+      "openai-codex": "openai-codex/gpt-6.2-sol"
+    },
+    "cheap": {
+      "anthropic": "anthropic/claude-haiku-5-5",
+      "openai-codex": "openai-codex/gpt-6-luna"
+    }
+  }
+}

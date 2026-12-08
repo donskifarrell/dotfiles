@@ -1,0 +1,13 @@
+{
+  "name": "pi-providers",
+  "version": "0.2.1-local.1",
+  "private": true,
+  "description": "Local fork of @cthulberg/pi-autoresume 0.2.1 + subscription usage polling, provider handoff, provider routing for subagents",
+  "type": "module",
+  "license": "MIT",
+  "keywords": ["pi-package"],
+  "pi": {
+    "extensions": ["./extensions/autoresume.ts", "./extensions/routing.ts"]
+  },
+  "peerDependencies": { "@earendil-works/pi-coding-agent": "*" }
+}

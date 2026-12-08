@@ -15,6 +15,9 @@ export default function () {
   process.exit(0);
 }
 JS
+mkdir -p "$HOME/.pi/agent/fff"
+exec 8>"$HOME/.pi/agent/fff/.jail-lock"
+flock -n 8
 for project in .dotfiles dev/bbm third-party .config/app; do
   root="$HOME/$project"
   cat > "$root/probe.sh" <<'SH'
@@ -42,7 +45,14 @@ test -x "$ANDROID_HOME/build-tools/35.0.0/aapt2"
 test "$CGO_ENABLED" = 0
 SH
       ;;
-    third-party) echo 'git --version; if command -v go; then exit 1; fi' >> "$root/probe.sh" ;;
+    # Slot 0 is held below, so this jail must get its own pi-fff database slot.
+    third-party)
+      cat >> "$root/probe.sh" <<'SH'
+git --version
+if command -v go; then exit 1; fi
+test "$FFF_FRECENCY_DB" = "$HOME/.pi/agent/fff/slot-1/frecency"
+SH
+      ;;
     .config/app) echo 'hc --version' >> "$root/probe.sh" ;;
   esac
   (cd "${root}/$(case $project in third-party | .config/*) ;; *) echo sub ;; esac)" && "$pi" --offline -ne -e "$HOME/.pi/probe.mjs" --no-session -p test)

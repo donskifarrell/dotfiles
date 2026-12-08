@@ -59,6 +59,9 @@
             "HC_SCOPE"
             "HC_RUNTIME"
             "OSC7577_TOKEN"
+            # pi-fff database slot chosen by the launcher.
+            "FFF_FRECENCY_DB"
+            "FFF_HISTORY_DB"
           ];
           baseJailOptions = [
             perms.network
@@ -123,8 +126,24 @@
       packages = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         pi-jailed = pkgs.writeShellApplication {
           name = "pi";
+          runtimeInputs = [ pkgs.util-linux ];
           text = ''
             cd -P -- .
+            # pi-fff's LMDB locks reader slots by PID. Each jail's pi is PID 2 in its own PID namespace,
+            # so two jails on one database collide (EAGAIN, frecency off). One slot per running jail,
+            # held by fd 9 for the jail's lifetime; slot 0 keeps the original database.
+            fff="$HOME/.pi/agent/fff"
+            for n in 0 1 2 3 4 5 6 7; do
+              dir="$fff"
+              [ "$n" = 0 ] || dir="$fff/slot-$n"
+              mkdir -p "$dir"
+              exec 9>"$dir/.jail-lock"
+              if flock -n 9; then
+                export FFF_FRECENCY_DB="$dir/frecency" FFF_HISTORY_DB="$dir/history"
+                break
+              fi
+              exec 9>&-
+            done
             case "$PWD/" in
               "$HOME/.dotfiles/"*) cd -- "$HOME/.dotfiles"; exec ${dotfiles}/bin/pi-dotfiles "$@" ;;
               "$HOME/dev/bbm/"*) cd -- "$HOME/dev/bbm"; exec ${app}/bin/pi-bbm "$@" ;;
@@ -140,8 +159,43 @@
     };
 
   den.aspects.apps.ai-tools.homeManager =
-    { pkgs, osConfig, ... }:
     {
+      pkgs,
+      lib,
+      osConfig,
+      ...
+    }:
+    let
+      pi = inputs.nix-ai-tools.packages.${pkgs.stdenv.hostPlatform.system}.pi;
+      # Copies, not HM symlinks: the jailed pi only sees its own closure of /nix/store.
+      # Owns AGENTS.md, the listed agents/extensions/skills and settings.json's keys in
+      # _pi/settings.json; everything else in ~/.pi/agent (auth, sessions, other prefs) is Pi's.
+      piConfig = pkgs.writeShellScript "pi-config" ''
+        set -eu
+        d="$HOME/.pi/agent"
+        # The jail can write ~/.pi: refuse symlinked dirs, or mkdir/rm/cp would act on their targets.
+        for p in "$HOME/.pi" "$d" "$d/agents" "$d/extensions" "$d/extensions/subagent" "$d/skills" "$d/packages"; do
+          [ ! -L "$p" ] || { echo "pi-config: $p is a symlink; refusing" >&2; exit 1; }
+        done
+        mkdir -p "$d/agents" "$d/extensions/subagent" "$d/skills" "$d/packages"
+        install -m 0644 ${./_pi/AGENTS.md} "$d/AGENTS.md"
+        install -m 0644 -t "$d/agents" ${./_pi/agents}/*.md
+        install -m 0644 ${./_pi/extensions/timestamps.ts} "$d/extensions/timestamps.ts"
+        install -m 0644 -t "$d/extensions/subagent" ${pi}/libexec/pi/examples/extensions/subagent/{index,agents}.ts
+        rm -rf "$d/skills/impeccable"
+        cp -rT --no-preserve=mode ${./_pi/skills/impeccable} "$d/skills/impeccable"
+        rm -rf "$d/packages/providers"
+        cp -rT --no-preserve=mode ${./_pi/packages/providers} "$d/packages/providers"
+        s="$d/settings.json"
+        [ -s "$s" ] || echo '{}' > "$s"
+        t=$(mktemp "$d/.settings.XXXXXX") # not a fixed name: ~/.pi is writable from the jail
+        ${pkgs.jq}/bin/jq -s '.[0] * .[1]' "$s" ${./_pi/settings.json} > "$t"
+        mv "$t" "$s"
+      '';
+    in
+    {
+      home.activation.piConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] "run ${piConfig}";
+
       home.packages = [
         inputs.nix-ai-tools.packages.${pkgs.stdenv.hostPlatform.system}.claude-code
         (
