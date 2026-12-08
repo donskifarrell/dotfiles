@@ -10,6 +10,12 @@ verification, not from this file. Names below are pre-rename (`sandvm`), kept as
 **omp and paseo were removed from the repo on 2026-09-08** (df moved to `pi` + `herdr`). Items 7 and 13 below, and much
 of TASKS.md/GOAL.md, describe them as if live — read those as history. Nothing still open depends on either.
 
+## Host security rollout
+
+| Priority | Item | Status | Acceptance / next action |
+| --- | --- | --- | --- |
+| P1 | Verify both host closures and eachtrach SSH protection | Pending authorized rollout | Follow [the build and live checks](docs/host-security.md#acceptance-after-an-approved-rollout), including a fresh tailnet login, backup and exit-node check. On abhaile confirm the user timer, both daily JSON reports and desktop notification delivery. |
+
 ## Transmission installation verification
 
 | Priority | Item | Status | Acceptance / next action |

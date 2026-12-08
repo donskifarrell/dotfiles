@@ -71,6 +71,33 @@ in
           (inputs.self + "/hosts/eachtrach/disko.nix")
         ];
 
+        # Only the public sshd needs bans; preserve deploy and backup via the tailnet.
+        services.fail2ban = {
+          enable = true;
+          jails.sshd.settings.mode = "aggressive";
+          ignoreIP = [
+            "100.64.0.0/10"
+            "fd7a:115c:a1e0::/48"
+          ];
+        };
+
+        services.crowdsec = {
+          enable = true;
+          autoUpdateService = true;
+          hub.collections = [ "crowdsecurity/linux" ];
+          settings.config = {
+            # The module reads only sshd.service from journald. BBM owns :8080.
+            api.server.listen_uri = "127.0.0.1:18084";
+            # In CrowdSec 1.8.2 the metrics HTTP server also serves Go profiles.
+            prometheus.enabled = false;
+          };
+        };
+        # Hub setup/updates need egress; the unenrolled engine does not.
+        systemd.services.crowdsec.serviceConfig = {
+          IPAddressAllow = "localhost";
+          IPAddressDeny = "any";
+        };
+
         facter.reportPath = inputs.self + "/hosts/eachtrach/facter.json";
         nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
 

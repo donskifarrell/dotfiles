@@ -59,6 +59,16 @@
             help = "Interactively browse dependency graphs of Nix derivations";
           }
           {
+            package = pkgs.vulnix;
+            name = "vulnix";
+            help = "Scan runtime dependencies for known CVEs (vulnix --closure /run/current-system)";
+          }
+          {
+            name = "vulnix-evidence";
+            command = ''exec ${pkgs.python3}/bin/python3 "$PRJ_ROOT/tools/vulnix-evidence.py"'';
+            help = "Collect private triage evidence for abhaile's last Vulnix scan (run in dotfiles root)";
+          }
+          {
             package = pkgs.nvd;
             help = "Diff two nix toplevels and show which packages were upgraded";
           }

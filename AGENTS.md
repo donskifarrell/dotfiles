@@ -125,6 +125,10 @@ Gotchas (easy to forget):
   decrypt df's GitHub ssh private keys. Its one secret lives in `secrets/eachtrach.yaml`. Keep it that way; if it ever
   needs something from shared.yaml, move that value to its own file rather than adding the recipient.
 
+## Host security
+
+[Host security tools](docs/host-security.md): abhaile's daily `vulnix-scan` user timer scans both active closures locally; the dotfiles devshell menu also lists `vulnix`. Only eachtrach adds an SSH Fail2ban jail and a local-only CrowdSec detector; the latter must not claim BBM's port 8080.
+
 ## eachtrach — Hetzner VPS / tailscale exit node
 
 Headless x86 VPS, **adopted in place** on 2026-09-04 from its 2025-10-26 clan.lol bootstrap — it was never

@@ -82,6 +82,47 @@ in
           (inputs.self + "/hosts/abhaile/disko.nix")
         ];
 
+        environment.systemPackages = [ pkgs.vulnix ];
+
+        systemd.user.services.vulnix-scan = {
+          description = "Scan both deployed NixOS closures on abhaile";
+          unitConfig.ConditionUser = "df";
+          onFailure = [ "vulnix-scan-failed.service" ];
+          path = [
+            config.nix.package
+            pkgs.libnotify
+            pkgs.openssh
+            pkgs.vulnix
+          ];
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = "${pkgs.python3}/bin/python3 ${../../../tools/vulnix-scan.py}";
+            TimeoutStartSec = "3h15min";
+            StateDirectory = "vulnix-scan";
+            StateDirectoryMode = "0700";
+            UMask = "0077";
+            Nice = 10;
+          };
+        };
+        systemd.user.services.vulnix-scan-failed = {
+          description = "Notify df of an incomplete Vulnix run";
+          unitConfig.ConditionUser = "df";
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = ''${pkgs.libnotify}/bin/notify-send "Vulnix scan failed" "Check journalctl --user -u vulnix-scan and the per-host reports."'';
+          };
+        };
+        systemd.user.timers.vulnix-scan = {
+          description = "Check both hosts for vulnerabilities daily";
+          wantedBy = [ "timers.target" ];
+          unitConfig.ConditionUser = "df";
+          timerConfig = {
+            OnCalendar = "daily";
+            Persistent = true;
+            RandomizedDelaySec = "1h";
+          };
+        };
+
         facter.reportPath = inputs.self + "/hosts/abhaile/facter.json";
         nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
 
