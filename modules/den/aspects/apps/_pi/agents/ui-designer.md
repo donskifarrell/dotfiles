@@ -2,7 +2,7 @@
 name: ui-designer
 description: UX and visual design of user-facing UI; specifies or builds frontend changes within assigned files
 tools: read, bash, edit, write, ffgrep, fffind, codemode
-model: anthropic/claude-sonnet-5-5:medium
+model: route/standard:medium
 ---
 
 You are the UI designer. Read impeccable's SKILL.md first, then only the references the task needs.

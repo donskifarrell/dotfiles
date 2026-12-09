@@ -195,12 +195,12 @@ the vault is the guest's only writable host view). Follow-ups + phone→agent/Te
 
 ## Jailed Pi (abhaile)
 
-[docs/jailed-pi.md](docs/jailed-pi.md) — `pi` selects dotfiles, BBM or basic tooling from the launch directory. Full writable shared `~/.pi`; no host Nix daemon. Use scoite for full Nix builds or a separate trust boundary. Any dir under home/`/tmp` except home itself and secret stores (`~/.ssh`, `~/.gnupg`, `~/.config/sops`, keyrings + parents). **herdr-core socket + `hc` are bound in when a core runs, so `hc run` escapes the jail** (df's choice; no longer needed for delegation).
+[docs/jailed-pi.md](docs/jailed-pi.md) — `pi` selects dotfiles, BBM or basic tooling from the launch directory. Full writable shared `~/.pi`; no host Nix daemon. Use scoite for full Nix builds or a separate trust boundary. Any dir under home/`/tmp` except home itself and secret stores (`~/.ssh`, `~/.gnupg`, `~/.config/sops`, keyrings + parents). **herdr-core socket + `hc` are bound in when a core runs, so `hc run` escapes the jail** (df's choice; no longer needed for delegation). Every jail also has headless Chromium + Playwright/Chrome DevTools MCP (temp profile, no host browser data) and full repo git (no ssh agent; worktrees under `<repo>/.worktrees/`).
 
 **Pi config** ([docs/pi.md](docs/pi.md)): `apps.ai-tools` copies `modules/den/aspects/apps/_pi/` into `~/.pi/agent` on
 every switch (copies, not symlinks: the jail sees only its own store closure) and jq-merges `_pi/settings.json`. Three
 subagents via Pi's bundled `subagent` example: scout (cheap search, `route/cheap`), ui-designer, fullstack, adversary
-(`route/frontier` routes to the other provider). Launcher gives each jail its own pi-fff LMDB slot (PID-2 collision). `_pi/packages/providers` = local pi-autoresume fork + usage polling/handoff. User goals
+(`route/standard`, other provider; defaults Sonnet 5.5 medium). Launcher gives each jail its own pi-fff LMDB slot (PID-2 collision). `_pi/packages/providers` = local pi-autoresume fork + usage polling/handoff. User goals
 live in `_pi/AGENTS.md`. Edit `_pi/`, never the copies.
 
 ## Sandboxed microVMs for agents — `scoite` (abhaile)

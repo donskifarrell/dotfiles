@@ -18,6 +18,7 @@
 # The browser runs *inside* the guest, so it reaches the project's dev server
 # on plain localhost — no `scoite --port` forward needed for the agent's own
 # checks (that flag is only for a human wanting to look from the host).
+{ inputs, ... }:
 {
   den.aspects.dev.tools.headless-browser = {
     homeManager =
@@ -38,6 +39,8 @@
           # `playwright` CLI (codegen/test/screenshot), version-locked to the
           # driver whose browsers PLAYWRIGHT_BROWSERS_PATH points at.
           pkgs.playwright-test
+          # Named in ~/.pi/agent/mcp.json (apps.ai-tools), same as in the abhaile jail.
+          inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.chrome-devtools-mcp
           pkgs.playwright-mcp
 
           (pkgs.writeShellScriptBin "headless-chromium" ''

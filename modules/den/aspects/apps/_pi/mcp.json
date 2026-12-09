@@ -1,0 +1,16 @@
+{
+  "$schema": "https://pi.dev/schemas/mcp.schema.json",
+  "mcpServers": {
+    "playwright": {
+      "command": "playwright-mcp",
+      "args": ["--headless", "--isolated", "--browser", "chromium"],
+      "exposure": "codemode",
+      "description": "Headless Chromium: open local dev servers or web pages, click, fill forms, read the accessibility snapshot, take screenshots. Use to verify UI changes."
+    },
+    "chrome-devtools": {
+      "command": "chrome-devtools-mcp",
+      "exposure": "codemode",
+      "description": "Chrome DevTools on headless Chromium: console errors, network requests, performance traces, Lighthouse-style audits. Use to debug and measure web pages."
+    }
+  }
+}

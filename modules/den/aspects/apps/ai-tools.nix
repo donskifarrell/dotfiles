@@ -45,10 +45,46 @@
         }
       );
       ai = inputs.nix-ai-tools.packages.${system};
+      # Headless browser for agent checks (Playwright + Chrome DevTools MCP, see _pi/mcp.json). Its
+      # profile lives in the jail's tmpfs home, so no host browser data (vivaldi/firefox) is reachable.
+      playwrightBrowsers = pkgs.playwright-driver.browsers.override {
+        withFirefox = false;
+        withWebkit = false;
+      };
+      # No /etc/fonts in the jail: without fonts every screenshot is tofu.
+      fontsConf = pkgs.makeFontsConf {
+        fontDirectories = [
+          pkgs.dejavu_fonts
+          pkgs.liberation_ttf
+          pkgs.noto-fonts-color-emoji
+        ];
+      };
+      # The jail mounts only the closure of its packages, not of env values: every store path
+      # named in browserEnv must also be listed here.
+      browserPkgs = [
+        pkgs.chromium
+        pkgs.playwright-test
+        pkgs.playwright-mcp
+        config.packages.chrome-devtools-mcp
+        playwrightBrowsers
+        fontsConf
+      ];
+      browserEnv = {
+        PLAYWRIGHT_BROWSERS_PATH = "${playwrightBrowsers}";
+        PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
+        PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
+        PUPPETEER_SKIP_DOWNLOAD = "1";
+        PUPPETEER_EXECUTABLE_PATH = lib.getExe pkgs.chromium;
+        CHROME_PATH = lib.getExe pkgs.chromium;
+        CHROME_BIN = lib.getExe pkgs.chromium;
+        FONTCONFIG_FILE = "${fontsConf}";
+      };
       jail =
         name: packages: env:
         makeJailedPi {
-          inherit name env;
+          inherit name;
+          # Project env wins over the browser defaults.
+          env = browserEnv // env;
           pkg = ai.pi;
           enableNix = false;
           # herdr-core terminal identity, cleanup scope and Pi's resume token.
@@ -73,6 +109,7 @@
             pkgs.fd
             ai.herdr-core
           ]
+          ++ browserPkgs
           ++ packages;
           extraJailOptions = [
             (perms.ro-bind "${pkgs.coreutils}/bin/env" "/usr/bin/env")
@@ -179,11 +216,14 @@
         done
         mkdir -p "$d/agents" "$d/extensions/subagent" "$d/skills" "$d/packages"
         install -m 0644 ${./_pi/AGENTS.md} "$d/AGENTS.md"
+        install -m 0644 ${./_pi/mcp.json} "$d/mcp.json"
         install -m 0644 -t "$d/agents" ${./_pi/agents}/*.md
         install -m 0644 ${./_pi/extensions/timestamps.ts} "$d/extensions/timestamps.ts"
         install -m 0644 -t "$d/extensions/subagent" ${pi}/libexec/pi/examples/extensions/subagent/{index,agents}.ts
-        rm -rf "$d/skills/impeccable"
-        cp -rT --no-preserve=mode ${./_pi/skills/impeccable} "$d/skills/impeccable"
+        for skill in ${./_pi/skills}/*; do
+          rm -rf "$d/skills/''${skill##*/}"
+          cp -rT --no-preserve=mode "$skill" "$d/skills/''${skill##*/}"
+        done
         rm -rf "$d/packages/providers"
         cp -rT --no-preserve=mode ${./_pi/packages/providers} "$d/packages/providers"
         s="$d/settings.json"

@@ -4,7 +4,7 @@ import { hasHeadroom, pollUsage } from "../src/usage.ts";
 
 /**
  * Virtual models that pick a provider per subagent run:
- *   route/frontier -> settings routing.frontier (adversary)
+ *   route/standard -> settings routing.standard (ui-designer, adversary)
  *   route/cheap    -> settings routing.cheap    (scout)
  * Each map: `provider` -> `provider/model`. Rank (logged-in only): headroom > unknown > known low;
  * on a tie, another provider than the requester wins (independent review, spreads quota).
@@ -62,7 +62,7 @@ export default function routing(pi: ExtensionAPI): void {
     if (event.toolName === "subagent" && ctx.model) process.env[REQUESTER_ENV] = ctx.model.provider;
   });
 
-  for (const id of ["frontier", "cheap"]) {
+  for (const id of ["standard", "cheap"]) {
     pi.registerVirtualModel({
       provider: "route",
       id,

@@ -10,11 +10,14 @@
     "packages/providers"
   ],
   "defaultTools": ["+codemode"],
+  "defaultProvider": "anthropic",
+  "defaultModel": "claude-sonnet-5-5",
+  "defaultThinkingLevel": "medium",
   "enabledModels": [
-    "anthropic/claude-opus-5-5",
     "anthropic/claude-sonnet-5-5",
-    "openai-codex/gpt-6.2-sol",
-    "openai-codex/gpt-6.1-terra"
+    "openai-codex/gpt-6.1-terra",
+    "anthropic/claude-opus-5-5",
+    "openai-codex/gpt-6.2-sol"
   ],
   "steeringMode": "all",
   "followUpMode": "all",
@@ -27,9 +30,9 @@
     }
   },
   "routing": {
-    "frontier": {
-      "anthropic": "anthropic/claude-opus-5-5",
-      "openai-codex": "openai-codex/gpt-6.2-sol"
+    "standard": {
+      "anthropic": "anthropic/claude-sonnet-5-5",
+      "openai-codex": "openai-codex/gpt-6.1-terra"
     },
     "cheap": {
       "anthropic": "anthropic/claude-haiku-5-5",

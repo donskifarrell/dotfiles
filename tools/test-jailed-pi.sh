@@ -53,7 +53,17 @@ if command -v go; then exit 1; fi
 test "$FFF_FRECENCY_DB" = "$HOME/.pi/agent/fff/slot-1/frecency"
 SH
       ;;
-    .config/app) echo 'hc --version' >> "$root/probe.sh" ;;
+    .config/app)
+      cat >> "$root/probe.sh" <<'SH'
+hc --version
+git -C "$PWD" --version
+# Env store paths are not mounted unless their package is in the jail closure.
+test -r "$FONTCONFIG_FILE"
+test -d "$PLAYWRIGHT_BROWSERS_PATH"
+chromium --headless=new --disable-gpu --dump-dom 'data:text/html,<p>jail-ok</p>' 2>/dev/null | grep -q jail-ok
+playwright-mcp --help >/dev/null
+SH
+      ;;
   esac
   (cd "${root}/$(case $project in third-party | .config/*) ;; *) echo sub ;; esac)" && "$pi" --offline -ne -e "$HOME/.pi/probe.mjs" --no-session -p test)
 done

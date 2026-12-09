@@ -8,11 +8,12 @@ A local edit to a copy stays until the next switch. Then the source overwrites i
 | Source (`_pi/`) | In `~/.pi/agent/` | Notes |
 | --- | --- | --- |
 | `AGENTS.md` | `AGENTS.md` | Global rules **and the user-owned goals list**. Change the goals here |
-| `agents/*.md` | `agents/` | ui-designer, fullstack, adversary |
+| `agents/*.md` | `agents/` | scout, ui-designer, fullstack, adversary |
+| `mcp.json` | `mcp.json` | `playwright` and `chrome-devtools` (headless Chromium), codemode exposure. `/mcp` edits are lost on rebuild |
 | `extensions/timestamps.ts` | `extensions/` | Timestamps on prompt, response and tool notices |
 | `${pi}/libexec/pi/examples/extensions/subagent` | `extensions/subagent/` | Pi's bundled `subagent` tool. Follows Pi version |
 | `packages/providers/` | `packages/providers/` | Local fork of pi-autoresume. See below |
-| `skills/impeccable` | `skills/impeccable` | Vendored, pinned. See `PROVENANCE.md` |
+| `skills/*` | `skills/*` | Vendored, pinned, licence beside each: impeccable (`PROVENANCE.md`); technical-writing and unslop (pstack); grilling (mattpocock/skills). Source commit in each `SKILL.md` header |
 | `settings.json` | merged into `settings.json` | `jq '.[0] * .[1]'`. The listed keys win. Arrays are replaced whole |
 
 Pi owns the rest: `auth.json`, `sessions/`, `defaultModel`, theme, and the package checkouts in `npm/` and `git/`.
@@ -42,8 +43,8 @@ Fork of `@cthulberg/pi-autoresume` 0.2.1. The changes are listed in its `PROVENA
   3. Before it resumes, it polls again. A window that is still spent re-arms the wait and spends no request.
 - Children (`json`/`print` mode) never wait. Their error returns to the parent.
 - The wait is in memory only. Quitting Pi cancels it.
-- `extensions/routing.ts`: virtual models `route/frontier` (adversary) and `route/cheap` (scout). The models come
-  from `settings.routing.{frontier,cheap}`. On each `subagent` call the parent writes its provider to
+- `extensions/routing.ts`: virtual models `route/standard` (ui-designer, adversary) and `route/cheap` (scout). The
+  models come from `settings.routing.{standard,cheap}`. On each `subagent` call the parent writes its provider to
   `PI_REQUESTER_PROVIDER` and the providers with known headroom (from its usage cache) to `PI_PROVIDER_HEADROOM`.
   The child ranks logged-in providers: headroom > unknown > known low. On a tie, a provider other than the
   requester wins (`pick()`, tested in `test/routing.test.ts`). Children poll the usage endpoints only when the parent sent no
@@ -54,12 +55,29 @@ Fork of `@cthulberg/pi-autoresume` 0.2.1. The changes are listed in its `PROVENA
 | Agent | Model | Tools |
 | --- | --- | --- |
 | scout | `route/cheap:low` (haiku-5-5 / gpt-6-luna) | ffgrep/fffind/read/codemode; no bash, no edits |
-| ui-designer | `anthropic/claude-sonnet-5-5:medium` | read/bash/edit/write/fff; impeccable |
+| ui-designer | `route/standard:medium` (sonnet-5-5 / gpt-6.1-terra) | read/bash/edit/write/fff; impeccable |
 | fullstack | the parent's current model | + codemode; ponytail |
-| adversary | `route/frontier:high` | read/bash/fff; ponytail-review |
+| adversary | `route/standard:medium`, other provider | read/bash/fff; ponytail-review |
 
 There is one review round. A second round runs only when the user asks, or when the first round finds 3 or more
 blockers or a security blocker that changes the design. The rule is in `_pi/AGENTS.md` "Review".
+
+## Models
+
+Default: `anthropic/claude-sonnet-5-5` at `medium` (managed `defaultModel`/`defaultThinkingLevel`). Opus 5.5 at high
+was the main cost and is reserved for novel design, two failed standard attempts, or a user request. Agents cannot
+switch their own model: they ask the user to use `/model`. Rule text: `_pi/AGENTS.md` "Models".
+
+## Skills not adopted
+
+- **pstack** (cursor/plugins): about 60 Cursor skills. `poteto-mode` alone is about 25k words of playbooks, plus
+  swarm, arena and autopilot runs. That is the software-factory shape this config avoids. Adopted:
+  `technical-writing` and `unslop` (they match the STE and AI-tell rules). The principles "never block on the
+  human" and "prove it works" are folded into `_pi/AGENTS.md`. Revisit `tdd` or `typescript-best-practices`
+  as project skills if a project needs them.
+- **mattpocock/skills**: adopted `grilling` (the primitive behind `grill-me`), adapted to `ask_user_question`
+  and `scout`. `grill-me` is only a wrapper. `grill-with-docs` adds a glossary and ADRs (`domain-modeling`).
+  Not adopted: no project keeps those files yet.
 
 ## pi-fff in the jail
 

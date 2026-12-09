@@ -15,7 +15,7 @@ Local additions:
   - re-check before resume, so a still-spent window re-arms instead of spending a request
   - `autoresume.handoff` model pairs: switch on a limit stop when the target has known headroom
   - no arming in `json`/`print` mode (subagent children)
-- `extensions/routing.ts`: virtual models `route/frontier` (adversary) and `route/cheap` (scout).
+- `extensions/routing.ts`: virtual models `route/standard` (ui-designer, adversary) and `route/cheap` (scout).
   `autoresume.ts` passes its cached headroom to children in `PI_PROVIDER_HEADROOM`.
 
 Re-sync: diff upstream `extensions/autoresume.ts` against this copy and re-apply the additions.
