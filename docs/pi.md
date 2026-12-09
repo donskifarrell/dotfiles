@@ -84,9 +84,11 @@ switch their own model: they ask the user to use `/model`. Rule text: `_pi/AGENT
 pi-fff keeps frecency in LMDB, and LMDB locks reader slots by PID. Each jailed `pi` is PID 2 in its own PID
 namespace, so two jails on one database collide: `Failed to start read transaction … os error 11`. The tools
 still work, but without frecency. The `pi-jailed` launcher gives each running jail its own slot
-(`~/.pi/agent/fff` for slot 0, `fff/slot-1..7`), held by `flock` on fd 9 for the life of the jail, and passes it
+(`~/.pi/agent/fff/slot-0..7`), held by `flock` on fd 9 for the life of the jail, and passes it
 in as `FFF_FRECENCY_DB`/`FFF_HISTORY_DB`. Subagents share their parent's slot (same namespace, unique PIDs).
-The slots learn separately. When all 8 are taken, pi-fff falls back to its default path.
+The slots learn separately. When all 8 are taken, pi-fff falls back to its default path (`fff/{frecency,history}`).
+No slot uses that path, so a pi without a slot (all taken, or started before the launcher changed) collides only
+with other such pis. The jail's `xdg-open` is a stub that exits 1: `/stats` prints its URL; open it on the host.
 
 ## Compaction
 

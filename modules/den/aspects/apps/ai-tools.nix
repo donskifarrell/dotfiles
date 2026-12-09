@@ -108,6 +108,9 @@
             pkgs.file
             pkgs.fd
             ai.herdr-core
+            # No desktop in the jail. A missing xdg-open makes spawn() throw ENOENT (crashed /stats);
+            # exit 1 instead. Jail shares host network: open printed loopback URLs on the host.
+            (pkgs.writeShellScriptBin "xdg-open" ''echo "xdg-open: no desktop in the jail; open $* on the host" >&2; exit 1'')
           ]
           ++ browserPkgs
           ++ packages;
@@ -168,11 +171,11 @@
             cd -P -- .
             # pi-fff's LMDB locks reader slots by PID. Each jail's pi is PID 2 in its own PID namespace,
             # so two jails on one database collide (EAGAIN, frecency off). One slot per running jail,
-            # held by fd 9 for the jail's lifetime; slot 0 keeps the original database.
+            # held by fd 9 for the jail's lifetime. Slots avoid pi-fff's default path (fff/{frecency,history}):
+            # a pi without a slot (all taken, or started outside this launcher) uses that path.
             fff="$HOME/.pi/agent/fff"
             for n in 0 1 2 3 4 5 6 7; do
-              dir="$fff"
-              [ "$n" = 0 ] || dir="$fff/slot-$n"
+              dir="$fff/slot-$n"
               mkdir -p "$dir"
               exec 9>"$dir/.jail-lock"
               if flock -n 9; then
