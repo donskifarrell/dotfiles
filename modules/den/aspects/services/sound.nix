@@ -17,7 +17,5 @@
         pulseaudio.enable = false;
         playerctld.enable = true;
       };
-
-      environment.systemPackages = [ pkgs.pwvucontrol ];
     };
 }

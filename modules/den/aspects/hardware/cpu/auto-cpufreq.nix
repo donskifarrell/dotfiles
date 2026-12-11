@@ -1,5 +1,5 @@
 {
-  den.aspects.hardware.cpu.auto-cpufreq = _: {
+  den.aspects.hardware.cpu.auto-cpufreq.nixos = {
     services.auto-cpufreq.enable = true;
   };
 }

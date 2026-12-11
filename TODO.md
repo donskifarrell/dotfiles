@@ -16,6 +16,12 @@ of TASKS.md/GOAL.md, describe them as if live — read those as history. Nothing
 | --- | --- | --- | --- |
 | P1 | Verify both host closures and eachtrach SSH protection | Pending authorized rollout | Follow [the build and live checks](docs/host-security.md#acceptance-after-an-approved-rollout), including a fresh tailnet login, backup and exit-node check. On abhaile confirm the user timer, both daily JSON reports and desktop notification delivery. |
 
+## Abhaile configuration review
+
+| Priority | Item | Status | Acceptance / next action |
+| --- | --- | --- | --- |
+| P1 | Verify the Den migration and CPU policy | Focused evaluation passed. No activation. | Before activation, evaluate the full abhaile and eachtrach configurations with access to the private BBM input. After an approved activation, check that `auto-cpufreq.service` is active and `power-profiles-daemon.service` is inactive. Check a fresh SSH login and resolve a running guest's `.local` name from abhaile. |
+
 ## Transmission installation verification
 
 | Priority | Item | Status | Acceptance / next action |

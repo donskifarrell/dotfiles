@@ -18,14 +18,10 @@ in
       (den.batteries.user-shell "fish") # default shell + enable fish at OS/HM
     ];
 
-    nixos = {
-      # /workspace is a virtiofs passthrough share — the guest sees the host's
-      # real uid/gid on every file. The host-side project owner (df) is uid
-      # 1000, so iosta must be too or it cannot write into its own workspace
-      # (docs/microvm-sandbox.md, "Why /workspace is virtiofs"). Pinned rather
-      # than trusting NixOS's first-normal-user-gets-1000 allocation.
-      users.users.iosta.uid = 1000;
-      users.users.iosta.openssh.authorizedKeys.keys = [ authorizedKey ];
+    user = {
+      # Match df's UID so iosta can write to the virtiofs workspace.
+      uid = 1000;
+      openssh.authorizedKeys.keys = [ authorizedKey ];
     };
 
     # HM uses its own nixpkgs (core/home-manager sets useGlobalPkgs = false),

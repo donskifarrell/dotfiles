@@ -56,6 +56,6 @@
         ];
       };
 
-      services.ssh-agent.enable = pkgs.stdenv.isLinux;
+      services.ssh-agent.enable = pkgs.stdenv.hostPlatform.isLinux;
     };
 }

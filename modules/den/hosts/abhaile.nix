@@ -82,6 +82,9 @@ in
           (inputs.self + "/hosts/abhaile/disko.nix")
         ];
 
+        # GNOME enables a second CPU power policy daemon by default.
+        services.power-profiles-daemon.enable = false;
+
         environment.systemPackages = [ pkgs.vulnix ];
 
         systemd.user.services.vulnix-scan = {
