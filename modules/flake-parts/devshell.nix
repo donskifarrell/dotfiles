@@ -69,6 +69,11 @@
             help = "Collect private triage evidence for abhaile's last Vulnix scan (run in dotfiles root)";
           }
           {
+            name = "cosmic-vm";
+            command = ''exec bash "$PRJ_ROOT/tools/cosmic-vm.sh" "$@"'';
+            help = "COSMIC test VM: start|stop|status|reset (docs/cosmic-vm.md)";
+          }
+          {
             package = pkgs.nvd;
             help = "Diff two nix toplevels and show which packages were upgraded";
           }

@@ -250,8 +250,8 @@ Open:
 Aspects defined but included by no host/role/user (inert, several carry stale legacy references): `services.web.caddy`
 **resolved 2026-09-05** — rewritten as a vhost-less base aspect and included by eachtrach (its dead `short.*` vhost was
 deleted, not ported); its `tailscale-tls` sub-aspect is intentionally orphaned until something needs a cert. Remaining:
-`services.paperless`, `services.cosmic`, `virtualisation.vm-login`, `apps.yt-dlp`, `apps.zathura`. Delete or wire when
-their host materialises. **Steam/ALVR wired for Quest 3S on abhaile** (2026-10-17): native NixOS modules only, no
+`services.paperless`, `apps.yt-dlp`, `apps.zathura`. Delete or wire when
+their host materialises. (`services.cosmic` + `virtualisation.vm-login` wired 2026-10 by `abhaile-cosmic-vm`: [docs/cosmic-vm.md](docs/cosmic-vm.md).) **Steam/ALVR wired for Quest 3S on abhaile** (2026-10-17): native NixOS modules only, no
 `steam-config-nix` input needed. Setup and acceptance: [docs/vr.md](docs/vr.md).
 
 | Priority | Quest follow-up | Status | Handoff / acceptance |

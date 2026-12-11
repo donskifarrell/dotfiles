@@ -54,7 +54,9 @@
   # Mutter lacks (ext|wlr)-data-control, so every wl-copy maps a tiny focus-stealing
   # window (wl-clipboard#90); pop-shell auto-tiles it, resizing the terminal on each
   # herdr copy. Float it. Read-only: pop-shell's exceptions dialog can't save edits.
-  den.aspects.services.gnome.homeManager.xdg.configFile."pop-shell/config.json".text =
+  # Own aspect: df includes it (HM side) on every host, and including
+  # services.gnome itself from a user would leak GDM into non-GNOME hosts.
+  den.aspects.services.gnome.pop-shell.homeManager.xdg.configFile."pop-shell/config.json".text =
     builtins.toJSON
       {
         float = [ { class = "io.github.bugaevc.wl-clipboard"; } ];

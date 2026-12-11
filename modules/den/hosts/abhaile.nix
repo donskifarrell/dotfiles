@@ -49,6 +49,7 @@ in
       roles.workstation
       roles.dev
       roles.desktop
+      services.gnome # the DE is per host (roles.desktop has none)
 
       apps.gaming.steam
       apps.gaming.alvr

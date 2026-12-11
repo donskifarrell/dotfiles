@@ -13,6 +13,7 @@ in
       roles.workstation
       roles.dev
       roles.desktop
+      services.gnome.pop-shell # HM only; harmless under COSMIC
 
       services.tailscale # Systray only. The host enables the daemon.
     ];

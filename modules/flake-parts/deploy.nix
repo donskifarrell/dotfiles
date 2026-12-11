@@ -4,7 +4,7 @@
 # the lockout failure mode that matters for a remote VPS (eachtrach).
 #
 # Every Den-emitted nixosConfiguration except the `scoite-*` guest templates
-# (not real machines — imperatively launched by the `scoite` CLI) becomes a
+# (not real machines — imperatively launched by the `scoite` CLI) and the `*-vm` test VMs becomes a
 # deploy node. Node hostname = the bare host name: services.tailscale's
 # /etc/hosts alias sync makes that resolve tailnet-wide, so deploys ride
 # tailscale with no extra DNS. Provisioning a brand-new box is nixos-anywhere's
@@ -33,18 +33,25 @@
     inputs.nixpkgs.follows = "nixpkgs-unstable";
   };
 
-  flake.deploy.nodes = lib.mapAttrs (name: cfg: {
-    hostname = name;
-    profiles.system = {
-      sshUser = "root";
-      user = "root";
-      path = inputs.deploy-rs.lib.${cfg.pkgs.stdenv.hostPlatform.system}.activate.nixos cfg;
-    };
-    # Prefix filter, not a name list: the guest hosts are `scoite-minimal`,
-    # `scoite-dev`, … so the old `removeAttrs [ "sandvm" ]` matched nothing
-    # and quietly turned every sandbox tier into a deploy node (and into a
-    # deployChecks target, re-evaluating all of them on `nix flake check`).
-  }) (lib.filterAttrs (name: _: !lib.hasPrefix "scoite-" name) config.flake.nixosConfigurations);
+  flake.deploy.nodes =
+    lib.mapAttrs
+      (name: cfg: {
+        hostname = name;
+        profiles.system = {
+          sshUser = "root";
+          user = "root";
+          path = inputs.deploy-rs.lib.${cfg.pkgs.stdenv.hostPlatform.system}.activate.nixos cfg;
+        };
+        # Prefix filter, not a name list: the guest hosts are `scoite-minimal`,
+        # `scoite-dev`, … so the old `removeAttrs [ "sandvm" ]` matched nothing
+        # and quietly turned every sandbox tier into a deploy node (and into a
+        # deployChecks target, re-evaluating all of them on `nix flake check`).
+      })
+      (
+        lib.filterAttrs (
+          name: _: !lib.hasPrefix "scoite-" name && !lib.hasSuffix "-vm" name
+        ) config.flake.nixosConfigurations
+      );
 
   perSystem =
     { system, ... }:

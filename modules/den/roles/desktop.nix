@@ -1,5 +1,5 @@
 # role-desktop — the graphical-desktop concerns on top of role-workstation:
-# GNOME + fonts/xdg, sound, flatpak, opensnitch, udisks2, appimage. Included
+# fonts/xdg (the DE, services.gnome or services.cosmic, is chosen per host), sound, flatpak, opensnitch, udisks2, appimage. Included
 # by abhaile (and df's user aspect for its homeManager side). Hardware (GPU/
 # CPU) stays in the host's own includes; gaming isn't wired anywhere yet
 # (deliberate — TODO item 12).
@@ -11,7 +11,6 @@
       core.desktop.xdg
 
       services.flatpak
-      services.gnome
       services.opensnitch
       services.sound
       services.udisks2
