@@ -158,11 +158,16 @@
             # /sqlite.db* also skips stray raw copies (e.g. a root-owned
             # sqlite.db.bak-* made by hand): unreadable to bbm-backup, they
             # failed every run, and are never consistent anyway — backup/ is.
+            # Exit 23 (some files unreadable) and 24 (files vanished) are partial
+            # successes: keep the copy, update `latest`, prune, then fail at the
+            # end so the problem is still loud. Other codes abort at once.
+            rc=0
             ${pkgs.rsync}/bin/rsync -rlptD --delete \
               -e '${pkgs.openssh}/bin/ssh -i ${keyFile} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o BatchMode=yes' \
               "''${link[@]}" \
               --exclude='/sqlite.db*' \
-              ${remote}:${source} "${dest}/daily.$stamp/"
+              ${remote}:${source} "${dest}/daily.$stamp/" || rc=$?
+            case "$rc" in 0 | 23 | 24) ;; *) exit "$rc" ;; esac
 
             ${pkgs.coreutils}/bin/ln -sfn "daily.$stamp" ${dest}/latest
 
@@ -172,6 +177,8 @@
               | ${pkgs.coreutils}/bin/sort -r \
               | ${pkgs.coreutils}/bin/tail -n +${toString (keep + 1)} \
               | ${pkgs.findutils}/bin/xargs -r ${pkgs.coreutils}/bin/rm -rf
+
+            exit "$rc"
           '';
         };
       };

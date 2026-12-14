@@ -18,6 +18,7 @@
     dev.git.github
     dev.git.lazygit
 
+    dev.tools.bbm
     dev.tools.cc
     dev.tools.devenv
     dev.tools.direnv

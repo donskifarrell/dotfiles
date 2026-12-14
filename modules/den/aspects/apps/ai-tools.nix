@@ -127,15 +127,22 @@
           ];
         };
       basic = jail "pi-basic" [ ] { };
-      dotfiles = jail "pi-dotfiles" [
-        config.treefmt.build.wrapper
-        hooks.package
-        hooks.configFile
-        pkgs.nix # Parser/evaluator only; the daemon socket is not mounted.
-        pkgs.nixfmt
-        pkgs.statix
-        pkgs.nil
-      ] { };
+      dotfiles =
+        jail "pi-dotfiles"
+          [
+            config.treefmt.build.wrapper
+            hooks.package
+            hooks.configFile
+            pkgs.nix # Parser/evaluator only; the daemon socket is not mounted.
+            pkgs.nixfmt
+            pkgs.statix
+            pkgs.nil
+          ]
+          {
+            # `nix fmt` works without a daemon (formatter is in the jail closure).
+            # Flake eval and builds still fail: no daemon, read-only store.
+            NIX_CONFIG = "experimental-features = nix-command flakes";
+          };
       app =
         jail "pi-bbm"
           (

@@ -4,7 +4,7 @@ After the normal host rebuild, `cd` to a project and run **`pi`**. No alias, `ni
 
 | Launch directory | Writable workspace | Validation |
 | --- | --- | --- |
-| `~/.dotfiles` or a subdirectory | Whole dotfiles checkout; starts at its root | `treefmt` to format, `prek run --all-files` for the repo's configured hooks, `statix check` for additional lint. `nix-instantiate --store dummy:// --parse file.nix` for syntax only. |
+| `~/.dotfiles` or a subdirectory | Whole dotfiles checkout; starts at its root | `treefmt` to format, `prek run --all-files` for the repo's configured hooks, `statix check` for additional lint. `nix fmt` also works (`NIX_CONFIG` enables `nix-command flakes`). `nix-instantiate --store dummy:// --parse file.nix` for syntax only. |
 | `~/dev/bbm` or a subdirectory | Whole live BBM checkout; starts at its root | `go test ./...`; in `web`, `pnpm install --frozen-lockfile` and `pnpm --filter website run build`; in `android`, `gradle :app:assembleDebug`. Run local processes in the jail, using test config/data and loopback ports. |
 | Any other folder beneath home or `/tmp`, including config dirs (`~/.pi`, `~/.config/<app>`) | Current directory only | Basic shell, Git, Node/npm and search tools. Start at the repo root to see the whole tree. No project flake, direnv or shell hook is loaded by the launcher. |
 

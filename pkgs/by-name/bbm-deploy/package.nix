@@ -55,7 +55,8 @@ writeShellApplication {
 
     Deploys bbm to eachtrach over the tailnet. By default it deploys the bbm
     rev pinned in flake.lock (the GitHub remote) — a pushed, reproducible
-    commit. Run it from inside the dotfiles repo.
+    commit. Runs from any directory (uses $BBM_DOTFILES, default ~/.dotfiles,
+    when not inside the dotfiles repo).
 
     Source selection:
       --local [PATH]  Build from a local checkout instead of the pinned remote.
@@ -107,8 +108,11 @@ writeShellApplication {
       die "--pinned and --local/--src/--dirty are mutually exclusive"
     fi
 
+    # Outside the dotfiles repo, fall back to $BBM_DOTFILES or ~/.dotfiles.
     repo="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-    [ -n "$repo" ] || die "run this from inside the dotfiles repo"
+    if [ -z "$repo" ] || [ ! -f "$repo/modules/den/aspects/services/bbm.nix" ]; then
+      repo="''${BBM_DOTFILES:-$HOME/.dotfiles}"
+    fi
     [ -f "$repo/flake.nix" ] || die "$repo has no flake.nix"
 
     build_args=()
