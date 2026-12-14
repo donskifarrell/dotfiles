@@ -31,19 +31,21 @@
       inherit (pkgs) lib;
       inherit (inputs.jailed-agents.lib.${system}) makeJailedPi internals;
       # Consume packages/env from the locked BBM module, not live project shell hooks.
+      # Unfree allowed: the Android SDK (also used by BBM's devenv) is unfree.
+      unfreePkgs = import inputs.nixpkgs {
+        inherit system;
+        config.allowUnfree = true;
+      };
       bbm = import (inputs.bbm + "/devenv.nix") {
-        inherit pkgs lib;
-        config = { };
+        inherit lib;
+        pkgs = unfreePkgs;
+        # devenv.root: where the launcher mounts the checkout (see pi-jailed below).
+        config.devenv.root = "/home/df/dev/bbm";
         inputs = { };
       };
       perms = internals.jail.combinators;
       hooks = config.pre-commit.settings;
-      android = androidToolchain (
-        import inputs.nixpkgs {
-          inherit system;
-          config.allowUnfree = true;
-        }
-      );
+      android = androidToolchain unfreePkgs;
       ai = inputs.nix-ai-tools.packages.${system};
       # Headless browser for agent checks (Playwright + Chrome DevTools MCP, see _pi/mcp.json). Its
       # profile lives in the jail's tmpfs home, so no host browser data (vivaldi/firefox) is reachable.

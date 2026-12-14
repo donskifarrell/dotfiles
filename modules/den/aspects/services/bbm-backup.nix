@@ -118,70 +118,82 @@
         mode = "0400"; # owner root: the unit below runs as root
       };
 
-      systemd.services.bbm-backup-pull = {
-        description = "Pull the bbm state directory from eachtrach";
-        # Reaches eachtrach by its tailnet name (services.tailscale syncs the
-        # alias into /etc/hosts), so this waits for tailscale, not just a route.
-        after = [
-          "network-online.target"
-          "tailscaled.service"
-        ];
-        wants = [ "network-online.target" ];
+      systemd.services =
+        let
+          pullUnit = {
+            description = "Pull the bbm state directory from eachtrach";
+            # Reaches eachtrach by its tailnet name (services.tailscale syncs the
+            # alias into /etc/hosts), so this waits for tailscale, not just a route.
+            after = [
+              "network-online.target"
+              "tailscaled.service"
+            ];
+            wants = [ "network-online.target" ];
 
-        serviceConfig = {
-          Type = "oneshot";
-          # Boot trigger + 03:30 trigger: skip (not fail) once today's pull is done.
-          ExecCondition = pkgs.writeShellScript "bbm-backup-pull-due" ''
-            [ "$(${pkgs.coreutils}/bin/readlink ${dest}/latest 2>/dev/null)" != "daily.$(${pkgs.coreutils}/bin/date +%Y-%m-%d)" ]
-          '';
-          ExecStart = pkgs.writeShellScript "bbm-backup-pull" ''
-            set -euo pipefail
-            stamp="$(${pkgs.coreutils}/bin/date +%Y-%m-%d)"
-            ${pkgs.coreutils}/bin/mkdir -p ${dest}
-            # Root-only. This tree is a bank ledger and every statement file
-            # behind it; the default 0755 would let any local account list it.
-            ${pkgs.coreutils}/bin/chmod 0700 ${dest}
+            serviceConfig = {
+              Type = "oneshot";
+              # Boot trigger + 03:30 trigger: skip (not fail) once today's pull is done.
+              ExecCondition = pkgs.writeShellScript "bbm-backup-pull-due" ''
+                [ "$(${pkgs.coreutils}/bin/readlink ${dest}/latest 2>/dev/null)" != "daily.$(${pkgs.coreutils}/bin/date +%Y-%m-%d)" ]
+              '';
+              ExecStart = pkgs.writeShellScript "bbm-backup-pull" ''
+                set -euo pipefail
+                stamp="$(${pkgs.coreutils}/bin/date +%Y-%m-%d)"
+                ${pkgs.coreutils}/bin/mkdir -p ${dest}
+                # Root-only. This tree is a bank ledger and every statement file
+                # behind it; the default 0755 would let any local account list it.
+                ${pkgs.coreutils}/bin/chmod 0700 ${dest}
 
-            # Hardlink unchanged files against the previous run, so 14 dailies
-            # cost roughly one copy plus the churn. Absent on the first run.
-            link=()
-            if [ -e ${dest}/latest ]; then
-              link=(--link-dest=${dest}/latest)
-            fi
+                # Hardlink unchanged files against the previous run, so 14 dailies
+                # cost roughly one copy plus the churn. Absent on the first run.
+                link=()
+                if [ -e ${dest}/latest ]; then
+                  link=(--link-dest=${dest}/latest)
+                fi
 
-            # -rlptD is -a without -o/-g: modes and times are preserved, but
-            # ownership is NOT. Carrying the remote's uid/gid over (-a, or
-            # worse --numeric-ids) lands the files owned by whatever local
-            # accounts happen to hold eachtrach's bbm uid — on abhaile that
-            # resolved to unrelated system users, who could then read the
-            # ledger. Root-owned with the same 0640/0750 modes is what we want.
-            # /sqlite.db* also skips stray raw copies (e.g. a root-owned
-            # sqlite.db.bak-* made by hand): unreadable to bbm-backup, they
-            # failed every run, and are never consistent anyway — backup/ is.
-            # Exit 23 (some files unreadable) and 24 (files vanished) are partial
-            # successes: keep the copy, update `latest`, prune, then fail at the
-            # end so the problem is still loud. Other codes abort at once.
-            rc=0
-            ${pkgs.rsync}/bin/rsync -rlptD --delete \
-              -e '${pkgs.openssh}/bin/ssh -i ${keyFile} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o BatchMode=yes' \
-              "''${link[@]}" \
-              --exclude='/sqlite.db*' \
-              ${remote}:${source} "${dest}/daily.$stamp/" || rc=$?
-            case "$rc" in 0 | 23 | 24) ;; *) exit "$rc" ;; esac
+                # -rlptD is -a without -o/-g: modes and times are preserved, but
+                # ownership is NOT. Carrying the remote's uid/gid over (-a, or
+                # worse --numeric-ids) lands the files owned by whatever local
+                # accounts happen to hold eachtrach's bbm uid — on abhaile that
+                # resolved to unrelated system users, who could then read the
+                # ledger. Root-owned with the same 0640/0750 modes is what we want.
+                # /sqlite.db* also skips stray raw copies (e.g. a root-owned
+                # sqlite.db.bak-* made by hand): unreadable to bbm-backup, they
+                # failed every run, and are never consistent anyway — backup/ is.
+                # Exit 23 (some files unreadable) and 24 (files vanished) are partial
+                # successes: keep the copy, update `latest`, prune, then fail at the
+                # end so the problem is still loud. Other codes abort at once.
+                rc=0
+                ${pkgs.rsync}/bin/rsync -rlptD --delete \
+                  -e '${pkgs.openssh}/bin/ssh -i ${keyFile} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o BatchMode=yes' \
+                  "''${link[@]}" \
+                  --exclude='/sqlite.db*' \
+                  ${remote}:${source} "${dest}/daily.$stamp/" || rc=$?
+                case "$rc" in 0 | 23 | 24) ;; *) exit "$rc" ;; esac
 
-            ${pkgs.coreutils}/bin/ln -sfn "daily.$stamp" ${dest}/latest
+                ${pkgs.coreutils}/bin/ln -sfn "daily.$stamp" ${dest}/latest
 
-            # Prune oldest first. `latest` is a symlink, never matched by the
-            # daily.* glob's sort.
-            ${pkgs.coreutils}/bin/ls -1d ${dest}/daily.* \
-              | ${pkgs.coreutils}/bin/sort -r \
-              | ${pkgs.coreutils}/bin/tail -n +${toString (keep + 1)} \
-              | ${pkgs.findutils}/bin/xargs -r ${pkgs.coreutils}/bin/rm -rf
+                # Prune oldest first. `latest` is a symlink, never matched by the
+                # daily.* glob's sort.
+                ${pkgs.coreutils}/bin/ls -1d ${dest}/daily.* \
+                  | ${pkgs.coreutils}/bin/sort -r \
+                  | ${pkgs.coreutils}/bin/tail -n +${toString (keep + 1)} \
+                  | ${pkgs.findutils}/bin/xargs -r ${pkgs.coreutils}/bin/rm -rf
 
-            exit "$rc"
-          '';
+                exit "$rc"
+              '';
+            };
+          };
+        in
+        {
+          bbm-backup-pull = pullUnit;
+          # Same pull without the "already done today" skip, for `bbm-backup-now`
+          # (snapshot on eachtrach first). Re-pulls into today's daily.<date>.
+          bbm-backup-pull-now = pullUnit // {
+            description = "Pull the bbm state directory from eachtrach (forced)";
+            serviceConfig = removeAttrs pullUnit.serviceConfig [ "ExecCondition" ];
+          };
         };
-      };
 
       systemd.timers.bbm-backup-pull = {
         description = "Daily bbm backup pull from eachtrach";

@@ -21,6 +21,14 @@
       services.tailscale # df's user aspect includes it; the host side is needed too
     ];
 
-    nixos.nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
+    nixos = {
+      nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
+      # Placeholder so `nix flake check` evaluates this host: build-vm's qemu-vm
+      # module overrides the root with the real disk image.
+      fileSystems."/" = lib.mkDefault {
+        device = "/dev/disk/by-label/nixos";
+        fsType = "ext4";
+      };
+    };
   };
 }

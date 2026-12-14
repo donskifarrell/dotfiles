@@ -346,10 +346,6 @@ Gotchas (easy to forget):
   `services/bbm.nix` never mentions.
 - Stored statement files are **0750/0640** so `bbm-backup` can read them; the backup pull uses `-rlptD` (not `-a`) so
   the copy lands root-owned on abhaile.
-- **Chart sidecar** `bbm-charts.service` (loopback `:8091`, DynamicUser) renders the Telegram weekly chart from the
-  SPA's own Recharts component via jsdom + resvg. Built by `~/dev/bbm/nix/charts.nix` (`pnpm deploy` needs
-  `--config.inject-workspace-packages=true` to work offline). Optional by design — down means text-only reports, never a
-  failed deploy. Never give it `MemoryDenyWriteExecute`: V8's JIT needs W then X.
 - **LLM sidecar** `bbm-agent.service` is loopback `:8093`; its tools call bbm on `:8094`. It runs as `bbm`, with 0700
   state in `/var/lib/bbm-agent` (owner SQLite files + subscription `auth.json`), and uses `openai/gpt-6.1-sol`. It needs
   internet egress and V8 JIT. `AGENT_ADMIN_USER_IDS` starts empty: add the web-displayed user id, deploy, then sign in

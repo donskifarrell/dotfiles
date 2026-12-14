@@ -12,8 +12,6 @@ browser (tailnet) ──http──> caddy :80 on eachtrach
 
 bbm.service (user bbm) ── ConnectRPC API + in-process feed scheduler
                        ├── /var/lib/bbm/{sqlite.db, data/}
-                       ├──http──> 127.0.0.1:8091  bbm-charts.service (DynamicUser)
-                       │                           POST /weekly {points} -> PNG
                        └──http──> 127.0.0.1:8093  bbm-agent.service (user bbm)
                                                    pi-durable chat + analyses
                                                    /var/lib/bbm-agent/
@@ -33,8 +31,8 @@ bbm.service (user bbm) ── ConnectRPC API + in-process feed scheduler
 | `modules/den/aspects/services/bbm-backup.nix`   | eachtrach snapshot + pull account; abhaile pull timer |
 | `modules/den/aspects/services/caddy.nix`        | base caddy aspect (no vhosts of its own)              |
 | `pkgs/by-name/bbm-deploy/package.nix`           | the deploy wrapper                                    |
-| `~/dev/bbm/nix/{server.nix,web.nix,charts.nix,agent.nix}` | the four package derivations                 |
-| `~/dev/bbm/web/packages/{charts,agent}/`       | the two Node sidecars                                 |
+| `~/dev/bbm/nix/{server.nix,web.nix,agent.nix}` | the three package derivations                |
+| `~/dev/bbm/web/packages/agent/`       | the Node sidecar                                    |
 
 ## Deploying
 
@@ -61,8 +59,8 @@ means the lock can lag what is running — `--pinned` is what makes them agree; 
 the lock to record the deployed rev. The pinned revision must expose `packages.<system>.bbm-agent`.
 
 Frontend-only and backend-only changes rebuild only their own half (disjoint `lib.fileset` source sets in
-`~/dev/bbm/flake.nix`). `bbm-charts` shares the SPA's source set, so a website commit rebuilds it too — the lockfile has
-an importer entry for `apps/website`, and a `--frozen-lockfile` install of a tree missing that directory fails.
+`~/dev/bbm/flake.nix`).
+
 
 ## Secrets
 
@@ -106,23 +104,10 @@ outside the closure (a from-scratch provision or a rollback would not carry it) 
 The cost is drift, so `bbm-deploy` warns when `$src/.env.prod` sets a key that `services/bbm.nix` never mentions. It is
 a warning, not an error: a key can be local-only on purpose.
 
-Currently the overlay holds `CHART_RENDER_URL=http://127.0.0.1:8091`, the loopback `AGENT_URL`,
+Currently the overlay holds the loopback `AGENT_URL`,
 `AGENT_MODEL=openai/gpt-6.1-sol`, and `AGENT_ADMIN_USER_IDS` (initially empty). `APP_LOG_LEVEL` is exported by the
 imported observability module from `services.bbm.observability.logLevel`, which defaults to `info` and wins over file
 layers.
-
-## Chart sidecar (`bbm-charts.service`)
-
-The Telegram weekly report's 52-week chart. `bbm` POSTs `{points, currency}` to `127.0.0.1:8091/weekly` and gets a PNG
-back. It exists so there is **one** chart implementation — the SPA's own Recharts component, rendered in jsdom and
-rasterised by resvg — instead of a second Go charting library that would drift from what the web app shows. No browser
-and no headless Chrome.
-
-**It is optional by design.** `internal/telegram/reports.go` calls the chart "a bonus": a renderer that is down or slow
-is logged and the report goes out as text. This unit can never fail a deploy or cost you a report.
-
-`node src/server.ts` runs the TypeScript directly — Node 24 strips the types — so a stack trace names a line you can
-read. `pnpm deploy` prunes the 449M workspace to a 78M self-contained tree; the closure is ~310 MiB, mostly nodejs.
 
 ## LLM agent sidecar (`bbm-agent.service`)
 
@@ -138,7 +123,7 @@ After the first deploy:
 2. Verify on eachtrach: `curl 127.0.0.1:8093/healthz` prints `ok`.
 3. Open **Analysis settings → AI provider**, sign in with ChatGPT, then enable consent for each owner.
 
-`MemoryDenyWriteExecute` is deliberately absent because Node/V8 needs JIT mappings. Unlike the chart sidecar, this unit
+`MemoryDenyWriteExecute` is deliberately absent because Node/V8 needs JIT mappings. This unit
 also needs internet egress to reach the model provider. The state directory is not included in the existing BBM backup;
 loss means conversation history and subscription sign-in must be recreated, not loss of the ledger.
 
@@ -215,6 +200,10 @@ Restore: stop `bbm`, copy `daily.<date>/backup/sqlite.db` → `/var/lib/bbm/sqli
 `daily.<date>/data/` → `/var/lib/bbm/data/`, `chown -R bbm:bbm`, start `bbm`. Check a snapshot any time:
 `sqlite3 <file> "pragma integrity_check;"`.
 
+Fresh backup now: `bbm-backup-now` (`pkgs/by-name/bbm-backup-now`) runs `systemctl start bbm-snapshot` on eachtrach over
+ssh (as root), then `sudo systemctl start bbm-backup-pull-now` on abhaile: the pull without the once-a-day skip. It
+re-pulls into today's `daily.<date>` and points `latest` there.
+
 Dev copy: `bbm-restore-dev [dir]` (dotfiles devshell, `pkgs/by-name/bbm-restore-dev`; default `~/dev/bbm/data`, uses sudo) integrity-checks `latest/backup/sqlite.db`,
 replaces `sqlite.db` (drops `-wal`/`-shm`) and mirrors `latest/data/*` with `--delete`, owned by you, `go=`. Other
 top-level local entries (`agent/`, `analysis/`, …) are kept. Stop the dev server first.
@@ -226,12 +215,8 @@ top-level local entries (`agent/`, `analysis/`, …) are kept. Stop the dev serv
   silently, because a missing overlay is legal (`readEnv` returns an empty map for a file that is not there).
 - **`APP_LOG_LEVEL` comes from `services.bbm.observability.logLevel`.** The imported observability module exports it,
   so its default `info` wins over the base and overlay file layers.
-- **The sidecar must NOT get `MemoryDenyWriteExecute`.** `bbm.service` sets it; copying that line to `bbm-charts` kills
-  node at startup, because V8's JIT maps pages writable and then executable. `bbm-charts` gets `IPAddressDeny=any`
-  instead, which `bbm` cannot have (it calls GoCardless and Telegram).
-- **`jsdom` is a runtime dependency of `@bbm/charts`, not a dev one.** `src/render.ts` imports it. It was in
-  `devDependencies`, which made `pnpm deploy --prod` produce a tree that could not start — fixed 2026-09-09 by moving
-  it, which also touched `pnpm-lock.yaml` and both pnpm deps hashes.
+- **The sidecar must NOT get `MemoryDenyWriteExecute`.** `bbm.service` sets it; copying that line to `bbm-agent` kills
+  node at startup, because V8's JIT maps pages writable and then executable.
 - **`pnpm deploy` in a sandbox needs `--config.inject-workspace-packages=true`.** The two implementations fail in
   opposite ways: `--legacy` re-resolves from the registry (`ERR_PNPM_NO_OFFLINE_META` under `--offline`), and without
   the flag pnpm >=10 refuses outright (`ERR_PNPM_DEPLOY_NONINJECTED_WORKSPACE`). The modern path builds from the shared

@@ -107,6 +107,12 @@
             help = "Build bbm from a local checkout and deploy it to eachtrach";
           }
           {
+            package = config.packages.bbm-backup-now;
+            name = "bbm-backup-now";
+            category = "bbm";
+            help = "Snapshot bbm on eachtrach, pull it to abhaile, make it the latest backup";
+          }
+          {
             package = config.packages.bbm-restore-dev;
             name = "bbm-restore-dev";
             category = "bbm";

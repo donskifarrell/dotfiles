@@ -5,6 +5,7 @@
       {
         home.packages = [
           pkgs.ffmpeg
+          pkgs.flameshot
           pkgs.imagemagick
           pkgs.krita
           pkgs.maestral-gui

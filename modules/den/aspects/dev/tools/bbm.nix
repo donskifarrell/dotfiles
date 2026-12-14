@@ -11,6 +11,7 @@
       home.packages = [
         p.bbm-deploy
         p.bbm-restore-dev
+        p.bbm-backup-now
       ];
     };
 }
