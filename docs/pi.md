@@ -9,7 +9,7 @@ A local edit to a copy stays until the next switch. Then the source overwrites i
 | --- | --- | --- |
 | `AGENTS.md` | `AGENTS.md` | Global rules **and the user-owned goals list**. Change the goals here |
 | `agents/*.md` | `agents/` | scout, ui-designer, fullstack, adversary |
-| `mcp.json` | `mcp.json` | `playwright` and `chrome-devtools` (headless Chromium), codemode exposure. `/mcp` edits are lost on rebuild |
+| `mcp.json` | `mcp.json` | `playwright`, `chrome-devtools` (headless Chromium) and `solidcraft` (`solidcraft-cli mcp --headless`, in every jail via the `solidcraft` flake input), codemode exposure. `/mcp` edits are lost on rebuild |
 | `extensions/timestamps.ts` | `extensions/` | Timestamps on prompt, response and tool notices |
 | `${pi}/libexec/pi/examples/extensions/subagent` | `extensions/subagent/` | Pi's bundled `subagent` tool. Follows Pi version |
 | `packages/providers/` | `packages/providers/` | Local fork of pi-autoresume. See below |

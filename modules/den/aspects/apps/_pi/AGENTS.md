@@ -96,9 +96,10 @@ Put each rule in the narrowest place that every agent touching that code will re
 ## Stack
 
 - Host: NixOS on abhaile (AMD desktop). Dotfiles `~/.dotfiles`: flake-parts + Den aspects, sops-nix, deploy-rs. Its `AGENTS.md` has the commands and gotchas.
-- `pi` on abhaile runs in a jail. The launch directory selects the toolchain (dotfiles, BBM or basic). The jail has no Nix daemon. Validation commands per directory: `~/.dotfiles/docs/jailed-pi.md`.
+- `pi` on abhaile runs in a jail. The launch directory selects the toolchain (dotfiles, BBM, CAD or basic). The jail has no Nix daemon. Validation commands per directory: `~/.dotfiles/docs/jailed-pi.md`.
 - Full Nix builds and `nix flake check`: run them in a scoite VM, or ask the user to run them on the host.
 - BBM (`~/dev/bbm`): Go API, React SPA (pnpm), Android app. Deploy and runtime notes: `~/.dotfiles/docs/bbm.md`.
+- Glasses case (`~/dev/glasses-case`): code CAD in OpenSCAD and build123d. Run Python through `uv run` only. Read its `AGENTS.md` first.
 - Per project: read the repository's `AGENTS.md` first. If it does not tell how to run and test, find out from `flake.nix`, `devenv.nix`, `package.json`, `go.mod` or `Makefile`. Then propose a short "Run and test" section for that `AGENTS.md`.
 
 ## Tools

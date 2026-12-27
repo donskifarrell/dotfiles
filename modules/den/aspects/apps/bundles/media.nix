@@ -1,3 +1,4 @@
+{ inputs, ... }:
 {
   den.aspects.apps.bundles.media = {
     homeManager =
@@ -9,6 +10,8 @@
           pkgs.imagemagick
           pkgs.krita
           pkgs.maestral-gui
+          # Manifold engine (2021.01 stable lacks it); same build as the pi-cad jail.
+          inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.openscad-nocheck
           pkgs.pinta
           pkgs.transmission_4-gtk
           pkgs.vlc

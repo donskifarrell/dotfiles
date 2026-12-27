@@ -5,6 +5,22 @@
 # `pi` and `herdr`. (omp and paseo-desktop were dropped 2026-09-08 — df moved to
 # pi + herdr.)
 { inputs, ... }:
+let
+  # The stock release profile (thin LTO, line tables) gets rustc SIGKILLed (OOM) on the app crate.
+  # Drop LTO and debug info and cap jobs to 4: slower binary, but it builds.
+  solidcraftFor =
+    system:
+    inputs.solidcraft.packages.${system}.solidcraft.overrideAttrs (old: {
+      env = (old.env or { }) // {
+        CARGO_PROFILE_RELEASE_LTO = "off";
+        CARGO_PROFILE_RELEASE_DEBUG = "false";
+      };
+      # The cargo hook passes -j $NIX_BUILD_CORES itself, so cap it here (a second --jobs is an error).
+      preBuild = (old.preBuild or "") + ''
+        export NIX_BUILD_CORES=4
+      '';
+    });
+in
 {
   # Intentionally NOT following nixpkgs-unstable: numtide builds + pushes to
   # cache.numtide.com against nix-ai-tools' own locked nixpkgs. Overriding the
@@ -12,6 +28,10 @@
   # rebuilds. Keeping the pin costs a second nixpkgs in the lock but gets cache
   # hits. (Cache configured in aspects/core/nix/nix.nix.)
   flake-file.inputs.nix-ai-tools.url = "github:numtide/nix-ai-tools";
+
+  # SolidCraft: Rust CAD, desktop app + `solidcraft-cli mcp`. Own pinned nixpkgs/Rust toolchain (its flake
+  # asserts the Rust floor), so no `follows`. Built from source: no binary cache.
+  flake-file.inputs.solidcraft.url = "github:tangency-labs/solidcraft";
 
   flake-file.inputs.jailed-agents = {
     url = "github:andersonjoseph/jailed-agents";
@@ -47,6 +67,8 @@
       hooks = config.pre-commit.settings;
       android = androidToolchain unfreePkgs;
       ai = inputs.nix-ai-tools.packages.${system};
+      # Provides solidcraft-cli for the "solidcraft" MCP server in _pi/mcp.json (all jails).
+      solidcraft = solidcraftFor system;
       # Headless browser for agent checks (Playwright + Chrome DevTools MCP, see _pi/mcp.json). Its
       # profile lives in the jail's tmpfs home, so no host browser data (vivaldi/firefox) is reachable.
       playwrightBrowsers = pkgs.playwright-driver.browsers.override {
@@ -110,6 +132,7 @@
             pkgs.file
             pkgs.fd
             ai.herdr-core
+            solidcraft
             # No desktop in the jail. A missing xdg-open makes spawn() throw ENOENT (crashed /stats);
             # exit 1 instead. Jail shares host network: open printed loopback URLs on the host.
             (pkgs.writeShellScriptBin "xdg-open" ''echo "xdg-open: no desktop in the jail; open $* on the host" >&2; exit 1'')
@@ -144,6 +167,33 @@
             # `nix fmt` works without a daemon (formatter is in the jail closure).
             # Flake eval and builds still fail: no daemon, read-only store.
             NIX_CONFIG = "experimental-features = nix-command flakes";
+          };
+      # build123d/OCP come as PyPI manylinux wheels (not in nixpkgs); no nix-ld here, so the
+      # wheels find their system libs via LD_LIBRARY_PATH. Scoped to uv and its children:
+      # a jail-wide value would override libstdc++ for pi's node (another nixpkgs pin).
+      # glibc is left out: its loader must match the one each binary was linked with.
+      uvManylinux = pkgs.writeShellScriptBin "uv" ''
+        export LD_LIBRARY_PATH=${lib.makeLibraryPath (lib.remove (lib.getLib pkgs.glibc) pkgs.pythonManylinuxPackages.manylinux2014)}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+        exec ${lib.getExe pkgs.uv} "$@"
+      '';
+      cad =
+        jail "pi-cad"
+          (with pkgs; [
+            python3
+            uvManylinux
+            config.packages.openscad-nocheck
+            prusa-slicer # CLI slicing = printability check
+            gnumake
+            glibcLocales
+          ])
+          {
+            # The host LANG is passed in; without locale data prusa-slicer stops at start.
+            LOCALE_ARCHIVE = "${pkgs.glibcLocales}/lib/locale/locale-archive";
+            UV_PYTHON = lib.getExe pkgs.python3;
+            # uv's own Python builds are generic-Linux binaries: they fail without nix-ld.
+            UV_PYTHON_DOWNLOADS = "never";
+            # Cache is on the jail tmpfs, the venv on the project disk: no hardlinks across them.
+            UV_LINK_MODE = "copy";
           };
       app =
         jail "pi-bbm"
@@ -196,6 +246,7 @@
             case "$PWD/" in
               "$HOME/.dotfiles/"*) cd -- "$HOME/.dotfiles"; exec ${dotfiles}/bin/pi-dotfiles "$@" ;;
               "$HOME/dev/bbm/"*) cd -- "$HOME/dev/bbm"; exec ${app}/bin/pi-bbm "$@" ;;
+              "$HOME/dev/glasses-case/"*) cd -- "$HOME/dev/glasses-case"; exec ${cad}/bin/pi-cad "$@" ;;
               # Cwd is mounted writable: refuse home, /tmp and secret stores (+ their parents).
               "$HOME/"|/tmp/|"$HOME/.ssh/"*|"$HOME/.gnupg/"*|"$HOME/.config/"|"$HOME/.config/sops/"*|"$HOME/.local/"|"$HOME/.local/share/"|"$HOME/.local/share/keyrings/"*) ;;
               "$HOME/"*|/tmp/*) exec ${basic}/bin/pi-basic "$@" ;;
@@ -249,6 +300,7 @@
       home.activation.piConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] "run ${piConfig}";
 
       home.packages = [
+        (solidcraftFor pkgs.stdenv.hostPlatform.system)
         inputs.nix-ai-tools.packages.${pkgs.stdenv.hostPlatform.system}.claude-code
         (
           if osConfig.networking.hostName == "abhaile" then

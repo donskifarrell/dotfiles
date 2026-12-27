@@ -7,6 +7,12 @@
       "exposure": "codemode",
       "description": "Headless Chromium: open local dev servers or web pages, click, fill forms, read the accessibility snapshot, take screenshots. Use to verify UI changes."
     },
+    "solidcraft": {
+      "command": "solidcraft-cli",
+      "args": ["mcp", "--headless"],
+      "exposure": "codemode",
+      "description": "SolidCraft parametric CAD (headless): sketches, features, measurements, screenshots, STEP/STL export. File access limited to the project folder (the jail's cwd)."
+    },
     "chrome-devtools": {
       "command": "chrome-devtools-mcp",
       "exposure": "codemode",

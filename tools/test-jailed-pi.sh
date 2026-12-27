@@ -5,7 +5,7 @@ pi=$(nix build --no-link --print-out-paths .#pi-jailed)/bin/pi
 home=$(mktemp -d "$PWD/.jail-test.XXXXXXXX")
 trap 'rm -rf -- "$home"' EXIT
 export HOME="$home"
-mkdir -p "$HOME"/{.pi,.dotfiles/sub,dev/bbm/sub,third-party,.ssh,.config/app}
+mkdir -p "$HOME"/{.pi,.dotfiles/sub,dev/bbm/sub,dev/glasses-case/sub,third-party,.ssh,.config/app}
 touch "$HOME/.ssh/host-only"
 cp -P .pre-commit-config.yaml "$HOME/.dotfiles/"
 cat > "$HOME/.pi/probe.mjs" <<'JS'
@@ -15,10 +15,10 @@ export default function () {
   process.exit(0);
 }
 JS
-mkdir -p "$HOME/.pi/agent/fff"
-exec 8>"$HOME/.pi/agent/fff/.jail-lock"
+mkdir -p "$HOME/.pi/agent/fff/slot-0"
+exec 8>"$HOME/.pi/agent/fff/slot-0/.jail-lock"
 flock -n 8
-for project in .dotfiles dev/bbm third-party .config/app; do
+for project in .dotfiles dev/bbm dev/glasses-case third-party .config/app; do
   root="$HOME/$project"
   cat > "$root/probe.sh" <<'SH'
 test ! -e "$HOME/.ssh/host-only"
@@ -45,12 +45,22 @@ test -x "$ANDROID_HOME/build-tools/35.0.0/aapt2"
 test "$CGO_ENABLED" = 0
 SH
       ;;
+    dev/glasses-case)
+      cat >> "$root/probe.sh" <<'SH'
+openscad --version
+prusa-slicer --help >/dev/null
+make --version >/dev/null
+# The uv wrapper must give wheels the manylinux libs without nix-ld.
+uv run --no-project python -c 'import ctypes; ctypes.CDLL("libGL.so.1"); ctypes.CDLL("libstdc++.so.6")'
+if command -v go; then exit 1; fi
+SH
+      ;;
     # Slot 0 is held below, so this jail must get its own pi-fff database slot.
     third-party)
       cat >> "$root/probe.sh" <<'SH'
 git --version
 if command -v go; then exit 1; fi
-test "$FFF_FRECENCY_DB" = "$HOME/.pi/agent/fff/slot-1/frecency"
+test "$FFF_FRECENCY_DB" = "$HOME/.pi/agent/fff/slot-1/frecency" || { echo "FFF_FRECENCY_DB=$FFF_FRECENCY_DB"; exit 1; }
 SH
       ;;
     .config/app)
@@ -67,7 +77,7 @@ SH
   esac
   (cd "${root}/$(case $project in third-party | .config/*) ;; *) echo sub ;; esac)" && "$pi" --offline -ne -e "$HOME/.pi/probe.mjs" --no-session -p test)
 done
-test "$(wc -l < "$HOME/.pi/seen")" -eq 4
+test "$(wc -l < "$HOME/.pi/seen")" -eq 5
 for refused in "$HOME" "$HOME/.ssh" "$HOME/.config"; do
   if (cd "$refused" && "$pi" --version); then exit 1; fi
 done
