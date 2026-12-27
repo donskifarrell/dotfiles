@@ -166,6 +166,8 @@ Use the `subagent` tool. Roles are in `~/.pi/agent/agents/`:
 - Use scout for code lookup that needs more than 2 searches, or code you do not know. Do not read many files with a large model to find something. Run scouts in parallel for independent questions. Read only the pointers it returns.
 - Do not use scout for one known file or one search. Do it yourself.
 - Use local-worker for well-specified implementation that a test can check, when cost matters and time does not. Check `curl -sf http://127.0.0.1:8080/health` first. If it fails, ask the user to run `sudo systemctl start llama-cpp`. Never start it yourself. Review its diff and run the acceptance check yourself. Lab results and re-test kit: `tools/llm-eval/`.
+- Write each local-worker task so that it works first time. Give absolute file paths. Say "write the files with your tools and reply only when the checks pass". State the exact API, error values and edge-case rules. Say "where the spec is silent, follow <standard>". Keep your own hidden acceptance tests outside the repository and run them yourself. Check that your hidden tests are right before you blame the worker.
+- Improve the roles. When a subagent run shows a new failure pattern (no files written, wrong assumption, unverified claim, tool misuse), add one short lesson to that role file in `_pi/agents/` in the same session. Remove lessons that no longer apply. Keep each role file short. Tell the user that a rebuild applies the change.
 - Delegate other work only when a separate context, parallel work or independent judgement helps.
 - Give each subagent: objective, files it owns, acceptance check, output you want.
 - Run subagents in parallel only on different files.
