@@ -8,8 +8,9 @@ A local edit to a copy stays until the next switch. Then the source overwrites i
 | Source (`_pi/`) | In `~/.pi/agent/` | Notes |
 | --- | --- | --- |
 | `AGENTS.md` | `AGENTS.md` | Global rules **and the user-owned goals list**. Change the goals here |
-| `agents/*.md` | `agents/` | scout, ui-designer, fullstack, adversary |
+| `agents/*.md` | `agents/` | scout, ui-designer, fullstack, adversary, local-worker |
 | `mcp.json` | `mcp.json` | `playwright`, `chrome-devtools` (headless Chromium) and `solidcraft` (`solidcraft-cli mcp --headless`, in every jail via the `solidcraft` flake input), codemode exposure. `/mcp` edits are lost on rebuild |
+| `models.json` | `models.json` | provider `abhaile-llama`: abhaile's llama.cpp router on `127.0.0.1:8080` (model `glimmer-1.5-30b-iq3s`, 128k). Only works while `llama-cpp` is started by hand |
 | `extensions/timestamps.ts` | `extensions/` | Timestamps on prompt, response and tool notices |
 | `${pi}/libexec/pi/examples/extensions/subagent` | `extensions/subagent/` | Pi's bundled `subagent` tool. Follows Pi version |
 | `packages/providers/` | `packages/providers/` | Local fork of pi-autoresume. See below |
@@ -55,6 +56,7 @@ Fork of `@cthulberg/pi-autoresume` 0.2.1. The changes are listed in its `PROVENA
 | Agent | Model | Tools |
 | --- | --- | --- |
 | scout | `route/cheap:low` (haiku-5-5 / gpt-6-luna) | ffgrep/fffind/read/codemode; no bash, no edits |
+| local-worker | `abhaile-llama/glimmer-1.5-30b-iq3s:xhigh` (local, 128k) | read/bash/edit/write/ffgrep/fffind; needs `llama-cpp` started by hand; provider in `_pi/models.json` |
 | ui-designer | `route/standard:medium` (sonnet-5-5 / gpt-6.1-terra) | read/bash/edit/write/fff; impeccable |
 | fullstack | the parent's current model | + codemode; ponytail |
 | adversary | `route/standard:medium`, other provider | read/bash/fff; ponytail-review |

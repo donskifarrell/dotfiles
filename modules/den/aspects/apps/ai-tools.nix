@@ -280,6 +280,7 @@ in
         mkdir -p "$d/agents" "$d/extensions/subagent" "$d/skills" "$d/packages"
         install -m 0644 ${./_pi/AGENTS.md} "$d/AGENTS.md"
         install -m 0644 ${./_pi/mcp.json} "$d/mcp.json"
+        install -m 0644 ${./_pi/models.json} "$d/models.json"
         install -m 0644 -t "$d/agents" ${./_pi/agents}/*.md
         install -m 0644 ${./_pi/extensions/timestamps.ts} "$d/extensions/timestamps.ts"
         install -m 0644 -t "$d/extensions/subagent" ${pi}/libexec/pi/examples/extensions/subagent/{index,agents}.ts

@@ -1,0 +1,23 @@
+{
+  "providers": {
+    "abhaile-llama": {
+      "name": "abhaile llama.cpp router (loopback, manual start)",
+      "baseUrl": "http://127.0.0.1:8080/v1",
+      "api": "openai-completions",
+      "apiKey": "none",
+      "models": [
+        {
+          "id": "glimmer-1.5-30b-iq3s",
+          "name": "Glimmer 1.5 30B IQ3_S (coding worker)",
+          "reasoning": true,
+          "thinkingLevelMap": { "xhigh": "xhigh" },
+          "contextWindow": 131072,
+          "maxTokens": 16384,
+          "input": ["text"],
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
+          "samplingParams": { "temperature": 1, "top_p": 0.95, "top_k": 64 }
+        }
+      ]
+    }
+  }
+}

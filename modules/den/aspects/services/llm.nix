@@ -33,6 +33,7 @@
           "llama-server"
           "llama-bench"
           "llama-cli"
+          "llama-perplexity" # quant quality comparison (needs a text file, e.g. wikitext)
         ];
         # Suffix the CLI names so both backends can sit in systemPackages
         # without binary collisions.
@@ -67,9 +68,61 @@
             )}
           '') llm.models
         );
+
+        # Host entry point for agent/overnight benchmarks (Pi calls it through
+        # `hc run`, which runs outside the jail — see docs/llm.md "Overnight
+        # benchmarks"). Refuses what skews results (unpinned GPU, the serving
+        # unit holding VRAM), blocks suspend/idle for the run, logs to
+        # ~/.pi/llm-bench (writable from the jail, so Pi can read results).
+        llmBench = pkgs.writeShellApplication {
+          name = "llm-bench";
+          runtimeInputs = [
+            pkgs.coreutils
+            pkgs.systemd
+          ];
+          text = ''
+            usage() {
+              echo "usage: llm-bench <vulkan|rocm> <bench|server|cli|perplexity> -dev <Vulkan0|ROCm0> [args]" >&2
+              exit 2
+            }
+            [ $# -ge 3 ] || usage
+            backend=$1 tool=$2
+            shift 2
+            case $backend in
+              vulkan) bin=${backends.vulkan} ;;
+              rocm) bin=${backends.rocm} ;;
+              *) usage ;;
+            esac
+            case $tool in bench | server | cli | perplexity) ;; *) usage ;; esac
+            pinned=0
+            for a in "$@"; do
+              case $a in -dev | --device | -dev=* | --device=*) pinned=1 ;; esac
+            done
+            [ "$pinned" = 1 ] || { echo "llm-bench: pin the GPU with -dev (device 1 is the iGPU)" >&2; exit 2; }
+            if systemctl is-active --quiet llama-cpp.service; then
+              echo "llm-bench: llama-cpp.service is running and shares VRAM; stop it first" >&2
+              exit 3
+            fi
+            dir=''${LLM_BENCH_DIR:-$HOME/.pi/llm-bench}
+            mkdir -p "$dir"
+            base=$dir/$(date +%Y%m%dT%H%M%S)-$backend-$tool
+            version=$("$bin/bin/llama-server" --version 2>&1 || true)
+            {
+              echo "cmd: llm-bench $backend $tool $*"
+              echo "date: $(date -Is)"
+              echo "kernel: $(uname -r)"
+              echo "$version"
+            } > "$base.meta"
+            echo "llm-bench: $base.{meta,out,err}" >&2
+            # stdout = results (llama-bench -o jsonl stays parseable); stderr = log.
+            systemd-inhibit --what=sleep:idle --why="llm-bench $backend $tool" \
+              "$bin/bin/llama-$tool" "$@" 2> "$base.err" | tee "$base.out"
+          '';
+        };
       in
       {
         environment.systemPackages = lib.mapAttrsToList suffixed backends ++ [
+          llmBench
           # llmfit: sizes GGUF models against this box's RAM/VRAM/CPU
           # (`llmfit system`, `llmfit list`, `llmfit recommend`) — the
           # picking-a-model half of docs/llm.md, which the model list below
@@ -81,6 +134,9 @@
         # several point releases behind). Scoped to hosts including this
         # aspect; delete _llmfit.nix and this line once nixpkgs catches up.
         # nixpkgs.overlays = [ (import ./_llmfit.nix) ];
+
+        # Newer llama.cpp than the locked nixpkgs; both backends move together.
+        nixpkgs.overlays = [ (import ./_llama-cpp.nix) ];
 
         systemd.tmpfiles.rules = [ "d ${modelsDir} 0755 df users -" ];
 

@@ -1,0 +1,76 @@
+{
+  "config": "C_vk",
+  "started": "2026-12-27T13:38:42.398Z",
+  "checks": {
+    "server_start": {
+      "pass": true,
+      "detail": "UP"
+    },
+    "model_listed": {
+      "pass": true,
+      "detail": "{\"id\":\"lab\",\"n_ctx\":131072,\"params\":34660610688}"
+    },
+    "effective_ctx": {
+      "pass": true,
+      "detail": "n_ctx=131072 want 131072"
+    },
+    "deterministic_answer": {
+      "pass": true,
+      "detail": "\"PONG\""
+    },
+    "streaming": {
+      "pass": true,
+      "detail": "24 chunks"
+    },
+    "tool_call": {
+      "pass": true,
+      "detail": "{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"Belfast\\\"}\"},\"id\":\"hyw2cFNM6S96kYlBI5eGOFJw"
+    },
+    "pi_exit": {
+      "pass": true,
+      "detail": "exit=0 ms=14777 tools=5"
+    },
+    "pi_file_bytes": {
+      "pass": true,
+      "detail": "\"export const TOKEN = 'cccb4b0fff8270e2';\\n\""
+    },
+    "pi_independent_check_exit0": {
+      "pass": true,
+      "detail": "OK"
+    },
+    "pi_used_local_model": {
+      "pass": true,
+      "detail": "[\"lab/lab\"]"
+    },
+    "server_saw_requests": {
+      "pass": true,
+      "detail": "tokens_predicted 53->498 decodes 57->508"
+    },
+    "pi_ran_bash": {
+      "pass": true,
+      "detail": ""
+    },
+    "no_contamination": {
+      "pass": true,
+      "detail": "[]"
+    },
+    "fail_closed": {
+      "pass": true,
+      "detail": "exit=0 errors=[\"Connection error.: ECONNREFUSED: Unable to connect. Is the computer able to access the url?\",\"Connection error.: ECONN"
+    }
+  },
+  "thinkingLevels": [],
+  "piAnalysis": {
+    "requests": 4,
+    "inputTotal": 2381,
+    "outputTotal": 445,
+    "cacheReadTotal": 7630,
+    "maxInput": 2696,
+    "models": ["lab/lab"],
+    "errors": [],
+    "contaminated": [],
+    "toolErrors": 0
+  },
+  "piMs": 14777,
+  "pass": true
+}

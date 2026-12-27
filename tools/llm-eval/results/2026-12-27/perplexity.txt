@@ -1,0 +1,2 @@
+/var/lib/llm/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf Final estimate: PPL = 7.0398 +/- 0.04786
+/var/lib/llm/models/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf Final estimate: PPL = 6.8710 +/- 0.04659

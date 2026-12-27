@@ -402,6 +402,7 @@ Gotchas (easy to forget):
 - `/dev/kfd` + `/dev/dri/renderD*` are 0666 → no video/render group plumbing needed, even for DynamicUser services.
 - ROCm ≥7.x has **native gfx1201** kernels (no `HSA_OVERRIDE_GFX_VERSION`); `llama-cpp-rocm` is binary-cached.
 - Re-benchmark after `nix flake update` (protocol in docs/llm.md; follow-ups in TODO.md).
+- llama.cpp is pinned ahead of nixpkgs by `services/_llama-cpp.nix` (both backends; `npmDepsHash` is a `lib.fakeHash` placeholder until the first build). Pi runs overnight benches through the host command `llm-bench` (docs/llm.md).
 - Inference is **manual-start only**: `sudo systemctl start llama-cpp` when needed, `sudo systemctl stop llama-cpp`
   before gaming. Restart is not a gaming guard: the next API request can reload a model.
 
@@ -453,6 +454,7 @@ until this aspect is present. `roles.sandbox.dev` installs the same set on its o
 
 ## Conventions
 
+- **Before finishing any change, run `prek run --all-files`** (works in the jailed Pi; same `treefmt --fail-on-change` as the commit hook). It includes shellcheck on every `*.sh`: quote variables, `cd … || exit`, use `_` for unused loop variables. Run it again until it changes nothing.
 - treefmt: `nix flake check` runs a strict nixfmt; if `nix fmt` leaves `_:\n{}` expanded, hand-collapse to `_: {}` (what
   the check wants) and re-run `nix fmt`.
 - **VSCode claude-code extension**: it ships its own generic-linux `resources/native-binary/claude`, unrunnable here (no

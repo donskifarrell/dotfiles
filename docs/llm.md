@@ -36,6 +36,78 @@ Two numbers matter, and they map directly onto different workloads:
 Protocol: `llama-bench-<backend> -m <model> -dev {Vulkan0|ROCm0} -fa 1 -r 3` (pp512/tg128 defaults); VRAM sampled from
 `/sys/class/drm/card1/device/mem_info_vram_used` during runs. Desktop idle uses ~1.4GiB of the 16.3GiB VRAM.
 
+### 2026-12-27 — llama.cpp b13725, kernel 7.3.6 (both backends same build; RX 9070 pinned on both)
+
+Protocol: `llm-bench <backend> bench -dev <Vulkan0|ROCm0> -fa 1 -r 5 -p 512 -n 128 -d 0,8192,32768 -o jsonl`. Device
+check: `Vulkan0` and `ROCm0` both = RX 9070 (gfx1201); device 1 = iGPU. Raw files: `~/.pi/llm-bench/` (`.meta` shows
+build 13725). ROCm/Mesa versions and VRAM peaks not recorded. Task log: `.pi/workflow/tasks/llm-bench.md`.
+Values: pp512 / tg128 in t/s, mean. `*` = pp stddev above 5% of the mean (pp512 is a short run; tg was stable
+everywhere unless stated). Placement: Qwen3.6 = best `-ncmoe` of the sweep by tg (Vulkan 16, ROCm 16: ROCm 12 ran out
+of memory at d=32768). Glimmer and Llama fit fully in VRAM.
+
+| Model                            | Backend    |           d=0 |         d=8192 |        d=32768 |
+| -------------------------------- | ---------- | ------------: | -------------: | -------------: |
+| Llama-3.1-8B Q4_K_M              | **Vulkan** | 2999\* / **115.3** | 2007\* / **98.5** | 1249 / **61.3** |
+| Llama-3.1-8B Q4_K_M              | ROCm       | 3048\* / 101.8 | 2217\* / 87.0 | 1249\* / 60.9 |
+| Qwen3.6-35B-A3B Q4_K_M, ncmoe=16 | **Vulkan** | 685 / **71.0** | 672 / **70.6** | 624 / **65.7** |
+| Qwen3.6-35B-A3B Q4_K_M, ncmoe=16 | ROCm       | 1163\* / 50.2 | 1223 / 49.6 | 928\* / 45.4 |
+| Glimmer 1.5 30B IQ3_S (12.5GiB)  | **Vulkan** | 1083 / **42.2** | 998 / **42.0** | 842\* / **40.6** |
+| Glimmer 1.5 30B IQ3_S            | ROCm       | 1161 / 34.7 | 1084 / 34.0 | 949 / 33.1 |
+| Glimmer 1.5 30B Q4_K_S (14.6GiB) | **Vulkan** | 1085 / **35.5** | 1007 / **34.8** | 851\* / **34.1** |
+| Glimmer 1.5 30B Q4_K_S           | ROCm       | 1184 / 33.4 | 1096 / 32.8 | 961 / 32.0 |
+
+Glimmer 1.5 30B is **dense** (27.9B parameters), not MoE: `-ncmoe` changes nothing (all six sweep cells identical).
+
+Qwen3.6 placement at d=0 (r=3):
+
+| Placement    | Vulkan pp / tg | ROCm pp / tg   |
+| ------------ | -------------: | -------------: |
+| ncmoe=12     |   184\* / 42.2 | 1208\* / 54.3  |
+| ncmoe=16     |      687 / 72.7 | 1118\* / 52.2 |
+| ncmoe=20     |      602 / 64.4 |  996\* / 49.3 |
+| ncmoe=24     |      518 / 58.2 |  885\* / 47.1 |
+| `-fitt 1024` | **861 / 74.2** | 1242\* / 52.4  |
+
+`--fit` (`-fitt 1024 -fitc 33000`) matches or beats the hand sweep. At d=0/8192/32768: Vulkan tg 70.7 / 69.7 / 64.3,
+pp 801 / 782 / 722; ROCm tg 49.3 / 48.5 / 45.9, pp 1280\* / 1445 / 1104\*. Vulkan ncmoe=12 spills (pp sd 47%).
+
+Stable pp (`-p 2048 -n 0`, sd below 2%): Llama-8B Vulkan 3435, ROCm 3395 (tie); Qwen3.6 `-fitt 1024` Vulkan 873, ROCm
+**1600** (+83%).
+
+End-to-end `llama-server` (Qwen3.6 Q4_K_M, 32k ctx, q8 KV, mmproj loaded, reasoning off, `cache_prompt` false, three
+~21.5k-token prompts, 128 output tokens, server-reported):
+
+| Backend | pp t/s (1 / 2 / 3) | tg t/s (1 / 2 / 3) |
+| ------- | ------------------ | ------------------ |
+| Vulkan  | 630 / 655 / 657    | 52.9 / 61.8 / 61.4 |
+| ROCm    | 1163 / 1226 / 1228 | 46.8 / 47.2 / 46.5 |
+
+Vulkan request 1 tg is a cold-start outlier. A 21k-token document with a 128-token answer: Vulkan ~35s, ROCm ~20s.
+Longer answers favour Vulkan (about +30% tg).
+
+Quant quality (`llama-perplexity`, wikitext-2 `wiki.test.raw`, sha256 `173c87a5…9dd08`, n_ctx 512, 563 chunks, Vulkan):
+Glimmer IQ3_S PPL **7.040** ± 0.048; Q4_K_S PPL **6.871** ± 0.047. IQ3_S is 2.5% worse in PPL and 19% faster in tg on
+Vulkan (42.2 vs 35.5). Both runs use the same text, so the gap is likely real; its effect on real tasks is not
+measured.
+
+Drift check (first cell re-run at the end of each backend, Llama-8B d=0): Vulkan pp 2999 → 3040, tg 115.29 → 115.36;
+ROCm pp 3048 → 3032, tg 101.77 → 99.78 (-2%). No boost-clock drift in tg.
+
+Change since b9608 (2026-07-03, same cells): Vulkan Llama tg 108 → 115 (+6%); ROCm Llama tg 88 → 102 (+15%); Vulkan
+Qwen3.6 tg 51.6 → 72.7 (+41%) at the same ncmoe=16; ROCm Qwen3.6 tg 43.0 → 52.2 (+21%). pp changed little.
+
+**Verdicts (b13725):** no flip. Both gaps moved.
+
+- **Coding (tg-bound): Vulkan.** Qwen3.6 tg 71 vs 50 (+40%), Llama +13%, Glimmer +22% (IQ3_S) and +6% (Q4_K_S).
+- **Document analysis (pp-bound): ROCm for Qwen3.6.** Server pp ~1200 vs ~650 (+85%); a 21k-token read takes ~18s
+  instead of ~33s. For Llama-8B and both Glimmer quants the pp difference is small (tie to +9%): stay on Vulkan.
+- **Fast lane (Llama-8B): Vulkan.** tg 115 vs 102; pp ties.
+- **Recommendation: keep `services.llama-cpp.package = backends.vulkan`.** The served lane is mostly tg-bound and Vulkan
+  now wins it by 40%. Use `llm-bench rocm`/`llama-server-rocm` by hand for one-off big-document jobs with Qwen3.6.
+  Keep `--fit` and do not set `-ncmoe` in presets: fit equals or beats the hand sweep on both backends.
+- The `_llm-models.nix` comment "~51 t/s at 32k" is out of date for Vulkan on b13725 (server tg ~61 at 21k context).
+  Not changed here.
+
 ### 2026-07-03 (post-reboot) — kernel 7.1.0, same userspace (b9608, ROCm 7.2.1, Mesa 26.1.2)
 
 Kernel 6.18.35 → 7.1.0 isolated (same nixpkgs rev): **no change, no regression** — every number within a few percent of
@@ -170,6 +242,21 @@ Sources: [Qwen3.6-35B-A3B blog](https://qwen.ai/blog?id=qwen3.6-35b-a3b),
 
 - **Re-bench after an update**: `llama-bench-vulkan -m /var/lib/llm/models/<m>.gguf -dev Vulkan0 -fa 1 -r 3` (and
   `-rocm`/`ROCm0`); update the table above and flip `services.llama-cpp.package` in `llm.nix` if the verdict changes.
+- **Overnight benchmarks (Pi)**: `llm-bench <vulkan|rocm> <bench|server|cli|perplexity> -dev <Vulkan0|ROCm0> …` is the
+  one host command Pi may start with `hc run --bg --name bench -- llm-bench …` (the jail has no GPU; `hc run` is the
+  deliberate escape hatch, see jailed-pi.md). It refuses to run without `-dev` and while `llama-cpp.service` is active
+  (shared VRAM), blocks suspend/idle for the run, and writes `<ts>-<backend>-<tool>.{meta,out,err}` to
+  `~/.pi/llm-bench/` (`meta` = exact command, kernel, llama.cpp build; `out` = stdout, e.g. `llama-bench -o jsonl`).
+  Definition: `llmBench` in `services/llm.nix`. Run backends **sequentially** (one GPU), never in parallel. Suggested
+  matrix per model (llama-3.1-8b, Qwen3.6 Q4_K_M, both Glimmer quants): `-fa 1 -r 5 -p 512 -n 128 -d 0,8192,32768`, both
+  backends, plus `-ncmoe`/`--fit` placement for the MoE. Re-run each cell once at the end to expose boost-clock drift
+  (see the 2026-07-03 note). Then one end-to-end `server` run per backend. Record versions, then update the tables and
+  the `services.llama-cpp.package` verdict.
+- **Coding worker for frontier hand-off (2026-12-27)**: router preset `glimmer-1.5-30b-iq3s` (Glimmer-30B IQ3_S, ctx 131072, f16 KV, fully in VRAM) is the local implementer; Pi role `local-worker` (`_pi/agents/local-worker.md`) uses provider `abhaile-llama` (`_pi/models.json`). Start the service by hand first (`sudo systemctl start llama-cpp`). Lab result: 11/11 trials accepted, Q4_K_S 14/14 but 2.4x slower, Qwen3.6 2/10. Re-test a new model with the kit in `tools/llm-eval/` (README there; kept results in `tools/llm-eval/results/2026-12-27/`). The router path itself (preset flags, `reasoning_effort`) was not run through the lab: the lab used a single-model server with the same flags.
+- **llama.cpp pin**: `services/_llama-cpp.nix` overlays llama.cpp newer than the locked nixpkgs (both backends, one
+  override; ROCm built for gfx1201 only; tests off). Header has the bump recipe. **After editing the pin, the ROCm and
+  Vulkan builds are local (no cache hit)**; first build needs the real `npmDepsHash` (`lib.fakeHash` placeholder: build
+  once, paste the `got:` value).
 - **Add a model to the router**: drop the GGUF in `/var/lib/llm/models`, add a section to the preset in `llm.nix`,
   rebuild. Clients select it via the `model` field; `--models-max 1` swaps on demand.
 - **Free the VRAM** (e.g. before [Quest PC VR](vr.md)): `sudo systemctl stop llama-cpp`. Do not use `restart` for

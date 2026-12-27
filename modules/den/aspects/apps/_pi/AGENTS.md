@@ -69,7 +69,8 @@ Edit the source in `~/.dotfiles/modules/den/aspects/apps/_pi/` instead. Tell the
 | --- | --- |
 | `AGENTS.md` (this file) | `_pi/AGENTS.md` |
 | `mcp.json` | `_pi/mcp.json` |
-| `agents/{scout,ui-designer,fullstack,adversary}.md` | `_pi/agents/` |
+| `models.json` (local llama.cpp provider `abhaile-llama`) | `_pi/models.json` |
+| `agents/{scout,ui-designer,fullstack,adversary,local-worker}.md` | `_pi/agents/` |
 | `extensions/timestamps.ts` | `_pi/extensions/timestamps.ts` |
 | `extensions/subagent/` | Pi's bundled example. Do not edit. |
 | `packages/providers/` | `_pi/packages/providers/` |
@@ -105,6 +106,7 @@ Put each rule in the narrowest place that every agent touching that code will re
 ## Tools
 
 - **Processes.** You can stop the processes that you started. Do not stop processes you did not start. Stop your dev servers and browsers when the check is done.
+- **Pre-commit hooks.** In `~/.dotfiles` the jail has `treefmt` and `prek` (hooks come from the checkout's generated `.pre-commit-config.yaml`). Before the final reply, run `prek run --all-files` (or `treefmt <changed files>`) and fix every failure. The commit hook runs `treefmt --fail-on-change`: it also fails shellcheck (quote variables, `cd … || exit`, no unused loop variables) and formatter changes, so run it twice until it reports no change. New files must be known to Git for a flake build, but never stage them yourself. Other repositories: run the hooks that their own `AGENTS.md` names.
 - **Git.** The whole repository is available: history, branches, `git log`, `git show`, `git diff`, `git stash list`. The jail has no SSH agent, so `fetch`, `pull` and `push` to private remotes do not work.
 - **Worktrees.** Create them inside the repository, under `.worktrees/<name>`, and add `.worktrees/` to `.git/info/exclude`. A worktree outside the repository is not visible in the jail. Remove your worktrees when done.
 - **Commit notes.** When a task set is done and git is available, append a block to `.git/commit-notes.txt`. Keep earlier blocks; the user clears the file after a commit. Block format: one header line in the repository's usual style (see `git log --oneline -10`), one empty line, then one `- ` bullet per change. Separate blocks with one empty line.
@@ -159,9 +161,11 @@ Use the `subagent` tool. Roles are in `~/.pi/agent/agents/`:
 | ui-designer | UX, visual design, frontend UI. Loads impeccable. | `route/standard:medium`: sonnet or terra |
 | fullstack | Implementation, front to back. Loads ponytail. | your current model |
 | adversary | Read-only critical review. Loads ponytail-review. | `route/standard:medium`, on the other provider |
+| local-worker | Clear, bounded implementation with an acceptance command. Free, slower. Needs `llama-cpp` running. | `abhaile-llama/glimmer-1.5-30b-iq3s:xhigh` (128k ctx) |
 
 - Use scout for code lookup that needs more than 2 searches, or code you do not know. Do not read many files with a large model to find something. Run scouts in parallel for independent questions. Read only the pointers it returns.
 - Do not use scout for one known file or one search. Do it yourself.
+- Use local-worker for well-specified implementation that a test can check, when cost matters and time does not. Check `curl -sf http://127.0.0.1:8080/health` first. If it fails, ask the user to run `sudo systemctl start llama-cpp`. Never start it yourself. Review its diff and run the acceptance check yourself. Lab results and re-test kit: `tools/llm-eval/`.
 - Delegate other work only when a separate context, parallel work or independent judgement helps.
 - Give each subagent: objective, files it owns, acceptance check, output you want.
 - Run subagents in parallel only on different files.
@@ -193,6 +197,7 @@ Use the `subagent` tool. Roles are in `~/.pi/agent/agents/`:
 
 - Use herdr-core (`hc`) when the user wants to see a session, or for long independent work. Do not use the herdr TUI CLI.
 - Read `hc --skill` first. Then: `hc ls`; reuse named terminals.
+- Approved host command besides `pi`: `llm-bench` (GPU benchmarks; the jail has no GPU). Rules and matrix: `~/.dotfiles/docs/llm.md` "Overnight benchmarks". Never start the serving unit or any other host command without approval.
 - Start: `hc run --bg --name <name> --cwd "$PWD" pi --model <provider/model> "<task>"`. Then `hc wait <name>`, `hc get <name>`, `hc read <name> --lines 100`.
 - `hc run` runs on the host, outside the jail. Start only `pi` (the launcher jails it again) or commands the user approved.
 - Terminal state is not task success. Check the evidence. Kill or remove only your own finished terminals.

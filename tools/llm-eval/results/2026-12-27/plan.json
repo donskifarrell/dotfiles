@@ -1,0 +1,99 @@
+{
+  "configs": {
+    "A_vk": {
+      "id": "A_vk",
+      "label": "A Glimmer-30B Q4_K_S (Vulkan, 128k f16 KV, 47/53 layers on GPU)",
+      "backend": "vulkan",
+      "file": "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+      "ctx": 131072,
+      "kv": "f16",
+      "thinking": "xhigh",
+      "sampling": {
+        "temperature": 1,
+        "top_p": 0.95,
+        "top_k": 64
+      }
+    },
+    "B_vk": {
+      "id": "B_vk",
+      "label": "B Glimmer-30B IQ3_S (Vulkan, 128k f16 KV, fully on GPU)",
+      "backend": "vulkan",
+      "file": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf",
+      "ctx": 131072,
+      "kv": "f16",
+      "thinking": "xhigh",
+      "sampling": {
+        "temperature": 1,
+        "top_p": 0.95,
+        "top_k": 64
+      }
+    },
+    "C_vk": {
+      "id": "C_vk",
+      "label": "C Qwen3.6-35B-A3B Q4_K_M (Vulkan, 128k f16 KV, fit offloads experts) [extra candidate]",
+      "backend": "vulkan",
+      "file": "Qwen3.6-35B-A3B-UD-Q4_K_M.gguf",
+      "ctx": 131072,
+      "kv": "f16",
+      "thinking": "off",
+      "sampling": {}
+    },
+    "C_think": {
+      "id": "C_think",
+      "label": "C Qwen3.6-35B-A3B Q4_K_M, thinking medium (diagnostic for C failures)",
+      "backend": "vulkan",
+      "file": "Qwen3.6-35B-A3B-UD-Q4_K_M.gguf",
+      "ctx": 131072,
+      "kv": "f16",
+      "thinking": "medium",
+      "sampling": {}
+    }
+  },
+  "rounds": [
+    {
+      "n": 1,
+      "configs": ["B_vk", "A_vk", "C_vk"],
+      "tasks": ["t1-importer", "t2-cashflow", "t3-loader", "t4-ledger"]
+    },
+    {
+      "n": 2,
+      "configs": ["C_vk", "A_vk", "B_vk"],
+      "tasks": ["t1-importer", "t2-cashflow", "t3-loader", "t4-ledger"]
+    },
+    {
+      "n": 3,
+      "configs": ["B_vk", "A_vk", "C_vk"],
+      "tasks": ["t5-policy"]
+    },
+    {
+      "n": 4,
+      "configs": ["C_vk", "A_vk", "B_vk"],
+      "tasks": ["t5-policy"]
+    },
+    {
+      "n": 6,
+      "configs": ["C_think"],
+      "tasks": ["t1-importer", "t2-cashflow", "t3-loader", "t4-ledger", "t5-policy"]
+    },
+    {
+      "n": 5,
+      "configs": ["A_vk", "B_vk", "C_vk"],
+      "tasks": ["t1-importer", "t2-cashflow", "t3-loader", "t4-ledger", "t5-policy"]
+    },
+    {
+      "n": 7,
+      "configs": ["B_vk"],
+      "tasks": ["t6-ledger-long"]
+    },
+    {
+      "n": 8,
+      "configs": ["A_vk"],
+      "tasks": ["t6-ledger-long"]
+    }
+  ],
+  "limits": {
+    "short_min": 25,
+    "long_min": 75,
+    "max_tool_calls": 250
+  }
+}

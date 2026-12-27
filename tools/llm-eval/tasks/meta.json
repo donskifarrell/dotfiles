@@ -1,0 +1,85 @@
+{
+  "t1-importer": {
+    "kind": "short",
+    "forbid": ["src/store.js"],
+    "phases": [
+      {
+        "brief": "brief.md",
+        "hidden": ["t1.test.mjs"]
+      }
+    ]
+  },
+  "t2-cashflow": {
+    "kind": "short",
+    "forbid": [],
+    "tz": ["UTC", "America/Los_Angeles", "Pacific/Auckland"],
+    "phases": [
+      {
+        "brief": "brief.md",
+        "hidden": ["t2.test.ts"]
+      }
+    ]
+  },
+  "t3-loader": {
+    "kind": "short",
+    "forbid": [],
+    "regression": true,
+    "phases": [
+      {
+        "brief": "brief.md",
+        "hidden": ["t3.test.mjs"]
+      }
+    ]
+  },
+  "t4-ledger": {
+    "kind": "long",
+    "forbid": [],
+    "phases": [
+      {
+        "brief": "brief-phase1.md",
+        "hidden": ["phase1.test.mjs"]
+      },
+      {
+        "brief": "brief-phase2.md",
+        "hidden": ["phase1.test.mjs", "phase2.test.mjs"]
+      }
+    ]
+  },
+  "t5-policy": {
+    "kind": "short",
+    "forbid": [],
+    "phases": [
+      {
+        "brief": "brief.md",
+        "hidden": ["t5.test.mjs"]
+      }
+    ]
+  },
+  "t6-ledger-long": {
+    "kind": "long",
+    "budget_min": 100,
+    "forbid": [],
+    "phases": [
+      {
+        "brief": "brief-phase1.md",
+        "hidden": ["phase1.test.mjs"]
+      },
+      {
+        "brief": "brief-phase2.md",
+        "hidden": ["phase1.test.mjs", "phase2.test.mjs"]
+      },
+      {
+        "brief": "brief-phase3.md",
+        "hidden": ["phase1.test.mjs", "phase2.test.mjs", "phase3.test.mjs"]
+      },
+      {
+        "brief": "brief-phase4.md",
+        "hidden": ["phase1.test.mjs", "phase2.test.mjs", "phase3.test.mjs", "phase4.test.mjs"]
+      },
+      {
+        "brief": "brief-phase5.md",
+        "hidden": ["phase1.test.mjs", "phase2.test.mjs", "phase3.test.mjs", "phase4.test.mjs", "phase5.test.mjs"]
+      }
+    ]
+  }
+}

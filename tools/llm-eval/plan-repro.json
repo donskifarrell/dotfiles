@@ -1,0 +1,16 @@
+{
+  "configs": {
+    "B_vk": {
+      "id": "B_vk",
+      "label": "B Glimmer IQ3_S Vulkan 128k",
+      "backend": "vulkan",
+      "file": "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf",
+      "ctx": 131072,
+      "kv": "f16",
+      "thinking": "xhigh",
+      "sampling": { "temperature": 1, "top_p": 0.95, "top_k": 64 }
+    }
+  },
+  "rounds": [{ "n": 1, "configs": ["B_vk"], "tasks": ["t3-loader"] }],
+  "limits": { "short_min": 25, "long_min": 75, "max_tool_calls": 250 }
+}

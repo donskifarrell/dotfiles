@@ -1,0 +1,10 @@
+- 14:06:33 evaluator bug: t4 phase2 hidden test demanded '--rollover' before positional args (not in brief). Fixed test, re-evaluated saved B_vk t4 r1 final repo -> accepted. Original result kept.
+- Candidate C (Qwen3.6-35B-A3B, installed) added as a labelled extra: it is the only one measured with ~128k context at good speed; A/B are dense and slower.
+- Trials use Vulkan: tg wins for dense (llm.md 2026-12-27 table: Glimmer IQ3_S 42 vs 34.7 t/s). ROCm/Vulkan comparison for 128k in results/matrix.jsonl.
+- Context 131072, f16 KV for all (KV is cheap: Glimmer 13 of 53 layers have KV, 1.66 GiB at 128k). A Q4_K_S loses 6 of 53 layers to CPU at 128k (fit) -> tg ~15 at depth.
+- Thinking: Glimmer xhigh (Pi sends top-level reasoning_effort; verified low shortens reasoning, xhigh ~ default). Qwen thinking off (served config).
+- Added task t5-policy (long-context docs, ~70k tokens of ADRs, superseded rule trap) since t1-t4 turned out easy (3-11 min each).
+- Plan extension (rounds 3-5) picked up by `resume` after rounds 1-2 finish.
+- 16:43:19 evaluator cosmetic bug: pass/fail counts parsed with '# pass' but node prints 'ℹ pass' when not TTY. accepted/ok flags unaffected (exit status). Fixed for later jobs; counts for earlier jobs re-derived by bin/reeval.mjs at the end.
+- 17:44:58 added diagnostic config C_think (Qwen thinking medium) before round 5 repeats: C failed 0/8 with thinking off; need to know whether that is the model or the config. Inserted 5 jobs ahead of r5.
+- 18:17:27 added t6-ledger-long (5-phase long session: csv, tags, void; same session, cumulative hidden tests; invariant: entries append-only) for B (r7) and A (r8), placed before C_think and r5 repeats. Evaluated ref solution passes all 5 phases.

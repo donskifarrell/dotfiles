@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "entries": [
+    { "id": "e1", "date": "2026-01-05", "category": "Food", "amountMinor": -4000, "note": "shop" },
+    { "id": "e2", "date": "2026-01-20", "category": "Pay", "amountMinor": 250000, "note": "" },
+    { "id": "e3", "date": "2026-02-03", "category": "Food", "amountMinor": -7500, "note": "party" },
+    { "id": "e4", "date": "2026-03-09", "category": "Food", "amountMinor": -1000, "note": "" },
+    { "id": "e5", "date": "2026-03-10", "category": "Food", "amountMinor": 500, "note": "refund" },
+    { "id": "e6", "date": "2026-03-11", "category": "Fun", "amountMinor": -2500, "note": "" }
+  ]
+}

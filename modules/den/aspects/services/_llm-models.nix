@@ -39,9 +39,11 @@
       ctx = 65536;
       maxTokens = 8192;
       comment = ''
-        quality lane: coding + document/financial analysis (~51 t/s at
-        32k; fit offloads experts to CPU as the q8 KV cache grows — 64k
-        ctx costs some tg speed). Hybrid thinking is OFF by default —
+        quality lane: document/financial analysis (b13725 Vulkan: server
+        tg ~61 t/s, pp ~650 t/s on a 21k prompt; fit offloads experts to CPU
+        as the q8 KV cache grows). NOT a reliable Pi implementer: 2/10 lab
+        trials accepted (tools/llm-eval/results/2026-12-27); use
+        glimmer-1.5-30b-iq3s for coding hand-off. Hybrid thinking is OFF by default —
         measured 2.5k+ hidden tokens (~50s) before any answer; re-enable
         per request with "chat_template_kwargs":{"enable_thinking":true}.'';
       flags = {
@@ -52,6 +54,50 @@
         jinja = "on";
         reasoning = "off";
         mmproj = "mmproj-Qwen3.6-35B-A3B-F16.gguf";
+      };
+    }
+    {
+      id = "glimmer-1.5-30b-iq3s";
+      name = "Muse Glimmer 1.5 30B IQ3_S (abhaile llama-server)";
+      file = "Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf";
+      ctx = 131072;
+      maxTokens = 16384;
+      comment = ''
+        coding worker for frontier hand-off (2026-12-27 lab, b13725 Vulkan): fully
+        on the RX 9070 at 128k ctx with f16 KV (KV is only 1.7 GiB, 13 of 53
+        layers), tg ~42 t/s, pp ~830-1080 t/s. Pi accepted 11/11 offline trials,
+        incl. a 5-step session that reached 77k tokens of context.
+        Pi sends reasoning_effort (xhigh works); keep temp 1 / top-p 0.95 / top-k 64.'';
+      flags = {
+        device = "Vulkan0";
+        flash-attn = "on";
+        jinja = "on";
+        parallel = 1;
+        fit-target = 1536;
+        temp = 1;
+        top-p = "0.95";
+        top-k = 64;
+      };
+    }
+    {
+      id = "glimmer-1.5-30b-q4k";
+      name = "Muse Glimmer 1.5 30B INT4 Q4_K (abhaile llama-server)";
+      file = "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf";
+      ctx = 131072;
+      maxTokens = 16384;
+      comment = ''
+        Q4_K_S, 14.6 GiB: at 128k ctx fit keeps 47 of 53 layers on the GPU, so tg
+        drops to ~15 t/s at depth (35 t/s in llama-bench). Same 14/14 accuracy as the
+        IQ3_S entry in the lab, 2.5x slower per task. Prefer the IQ3_S entry.'';
+      flags = {
+        device = "Vulkan0";
+        flash-attn = "on";
+        jinja = "on";
+        parallel = 1;
+        fit-target = 1536;
+        temp = 1;
+        top-p = "0.95";
+        top-k = 64;
       };
     }
   ];
