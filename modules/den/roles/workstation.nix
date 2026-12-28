@@ -21,6 +21,7 @@
     apps.ai-tools
     apps.ghostty
     apps.obsidian
+    apps.pi-roam
 
     shell
     shell.atuin

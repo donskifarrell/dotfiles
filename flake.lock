@@ -958,6 +958,18 @@
         "type": "github"
       }
     },
+    "pi-roam-manifest": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-LQhwO7ROf8U/ceNsc5iIqrcpE2ABrflXlIFrUWpt4MY=",
+        "type": "file",
+        "url": "https://dl.earendil.com/pi-roam/stable/manifest.json"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://dl.earendil.com/pi-roam/stable/manifest.json"
+      }
+    },
     "root": {
       "inputs": {
         "bbm": "bbm",
@@ -986,6 +998,7 @@
         "nixos-facter-modules": "nixos-facter-modules",
         "nixpkgs": "nixpkgs_4",
         "nixpkgs-unstable": "nixpkgs-unstable",
+        "pi-roam-manifest": "pi-roam-manifest",
         "solidcraft": "solidcraft",
         "sops-nix": "sops-nix",
         "treefmt-nix": "treefmt-nix_2"

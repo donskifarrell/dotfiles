@@ -106,6 +106,10 @@
     nixos-facter-modules.url = "github:numtide/nixos-facter-modules";
     nixpkgs.url = "https://flakehub.com/f/DeterminateSystems/nixpkgs-weekly/0.1";
     nixpkgs-unstable.url = "https://flakehub.com/f/DeterminateSystems/nixpkgs-weekly/0.1";
+    pi-roam-manifest = {
+      url = "file+https://dl.earendil.com/pi-roam/stable/manifest.json";
+      flake = false;
+    };
     solidcraft.url = "github:tangency-labs/solidcraft";
     sops-nix = {
       url = "github:Mic92/sops-nix";
