@@ -22,7 +22,7 @@ let
   build = "13725";
   commit = "3bc92c8";
   srcHash = "sha256-bI7xJjJtOWbiB0tUOJn+2/s15UXWd1hNma+meDVmSsI=";
-  npmDepsHash = "sha256-WEW1oqS2R6Dol+UVia2JZGZgz0IkV1FaocIDqCr/cYs=";
+  npmDepsHash = "sha256-DTRhawes52okfj8z8F5fhrU7KeAOUoxyAcb1xaaRyiw=";
 
   # Since ~b13xxx the Vulkan backend builds shaderc from source and FetchContent
   # downloads it: no network in the sandbox. Same fix as upstream's .devops/nix:

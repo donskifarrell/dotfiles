@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "df.jails",
+	"version": "0.1.0",
+	"title": "Local jails",
+	"description": "Local jails"
+}

@@ -1,0 +1,43 @@
+# Shared Pi family folder. A plugin value is a directory containing plugin.json.
+# Only trusted, pinned Roam sources belong here: these run on the server.
+{
+  den.aspects.apps.pi-roam-extensions.homeManager =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      cfg = config.programs.pi-roam;
+      prompts = if builtins.pathExists ./_pi/prompts then ./_pi/prompts else "/dev/null";
+      profile = pkgs.runCommand "pi-roam-profile" { } ''
+        ${pkgs.python3}/bin/python3 ${./_roam-profile.py} \
+          ${./_pi/AGENTS.md} ${./_pi/agents} ${./_pi/skills} ${prompts} "$out"
+      '';
+      files = lib.mapAttrs' (
+        name: source: lib.nameValuePair "pi/plugins/${name}" { inherit source; }
+      ) cfg.plugins;
+    in
+    {
+      options.programs.pi-roam.plugins = lib.mkOption {
+        type = lib.types.attrsOf lib.types.path;
+        default = { };
+        description = "Pi Roam plugin directories by manifest name. Merge entries from multiple aspects.";
+      };
+      config = {
+        programs.pi-roam.plugins = {
+          "df.jails" = import ./_roam-jails/plugin.nix {
+            inherit pkgs profile;
+            piRoam = cfg.package;
+          };
+        };
+        xdg.configFile = files // {
+          "pi/AGENTS.md".source = "${profile}/AGENTS.md";
+          # Link whole directories: Roam scans their children as regular files.
+          "pi/prompts".source = "${profile}/prompts";
+          "pi/skills".source = "${profile}/skills";
+        };
+      };
+    };
+}

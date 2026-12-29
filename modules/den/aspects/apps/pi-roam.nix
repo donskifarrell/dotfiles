@@ -70,6 +70,11 @@
       };
     in
     {
-      home.packages = [ pi-roam ];
+      options.programs.pi-roam.package = lib.mkOption {
+        type = lib.types.package;
+        readOnly = true;
+        default = pi-roam;
+      };
+      config.home.packages = [ pi-roam ];
     };
 }

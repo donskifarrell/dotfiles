@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Disposable Pi instance. Never start, restart or modify the default Pi.
+set -euo pipefail
+umask 077
+cd -P -- "$(dirname -- "$0")"
+case ${1:-start} in
+  start)
+    mkdir -p .demo
+    [[ ! -L .demo && -O .demo ]] || exit 1
+    dir="$PWD/.demo/pi"
+    if pi-roam status --dir "$dir" 2>/dev/null | grep -q '^running$'; then
+      echo 'Demo already running. Stop it before changing plugins.' >&2; exit 1
+    fi
+    mkdir -p "$dir/plugins/df.jails" .demo/sample
+    cp plugin/*.{ts,tsx,json,md} "$dir/plugins/df.jails/"
+    if [[ ! -f .demo/sample/jail.nix ]]; then cp backend/example/jail.nix .demo/sample/; fi
+    export ROAM_JAIL_BACKEND=${ROAM_JAIL_BACKEND:-"$PWD/backend/roam-jail"}
+    "$ROAM_JAIL_BACKEND" inspect "$PWD/.demo/sample" >/dev/null
+    echo "Sample project: $PWD/.demo/sample"
+    pi-roam start --dir "$dir" --port 0 --host 127.0.0.1
+    pi-roam plugin list --dir "$dir" --json | jq -e '.plugins[] | select(.name=="df.jails" and .state=="loaded") | .title' ;;
+  stop|status) exec pi-roam "$1" --dir "$PWD/.demo/pi" ;;
+  login) exec pi-roam login --link --dir "$PWD/.demo/pi" ;;
+  *) echo 'Usage: ./demo [start|status|login|stop]' >&2; exit 2;;
+esac

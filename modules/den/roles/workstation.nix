@@ -22,6 +22,7 @@
     apps.ghostty
     apps.obsidian
     apps.pi-roam
+    apps.pi-roam-extensions
 
     shell
     shell.atuin

@@ -205,6 +205,10 @@ subagents via Pi's bundled `subagent` example: scout (cheap search, `route/cheap
 (`route/standard`, other provider; defaults Sonnet 5.5 medium). Launcher gives each jail its own pi-fff LMDB slot (PID-2 collision). `_pi/packages/providers` = local pi-autoresume fork + usage polling/handoff. User goals
 live in `_pi/AGENTS.md`. Edit `_pi/`, never the copies.
 
+**Pi Roam** ([docs/pi-roam.md](docs/pi-roam.md)): `apps.pi-roam` packages the server. `apps.pi-roam-extensions`
+installs trusted plugins and a generated CLI profile subset in `~/.config/pi`. Edit `_pi/`, not the output. Local jail
+machines are separate from the CLI launcher. Disable other machines before granting agent access.
+
 ## Sandboxed microVMs for agents — `scoite` (abhaile)
 
 **Full reference: [docs/microvm-sandbox.md](docs/microvm-sandbox.md)** — `scoite` (alias `sc`)
