@@ -8,6 +8,9 @@ review=$(./roam-jail inspect "$project") || exit 1
 jq -r '.name, .summary' <<<"$review"
 # After human approval only:
 ./roam-jail build "$project" "$(jq -r .digest <<<"$review")"
+# When no jail.nix exists, add a basic one (name, common packages, read-only).
+# It takes precedence over devenv.nix and returns a fresh plan to review:
+./roam-jail add "$project"
 ```
 
 Pass the returned absolute path to Pi's `new Connection({command:[launcher]})`.
@@ -19,9 +22,15 @@ gets a new jail, independent home, tmp, PID and network namespaces. Use
 ## Data, not host code
 
 `example/jail.nix` shows all three optional fields. No file means defaults:
-project basename, no optional packages, **read-only**. Set `readOnly = false;`
-to allow host checkout edits. Use quoted package names from `git`, `python3`,
-`nodejs`, `ripgrep`, `jq`, `fd`, `go`, `gnutar`, `gzip`. Only simple ASCII
+project basename, no optional packages, **read-only**. `roam-jail add` writes
+a basic `jail.nix` (name, `python3`/`ripgrep`/`git`, `treefmt`/`prek`/`nix`/`nixfmt`/`statix`/`nil`,
+`nodejs`/`file`/`fd`/`herdr-core`/`chromium`/`playwright-test`/`playwright-mcp`/`chrome-devtools-mcp`,
+read-only) when no `jail.nix` exists, then re-inspects. It refuses to overwrite an existing
+`jail.nix`. Set `readOnly = false;`
+to allow host checkout edits. Use quoted package names from the built catalogue:
+`git`, `python3`, `nodejs`, `ripgrep`, `jq`, `fd`, `go`, `gnutar`, `gzip`, `file`,
+`nix`, `nixfmt`, `statix`, `nil`, `prek`, `treefmt`, `chromium`, `playwright-test`,
+`playwright-mcp`, `herdr-core`, `chrome-devtools-mcp`. Only simple ASCII
 literal sets, lists and `#` comments are parsed (8 KiB maximum). No Nix
 evaluation, imports, hooks, downloads or installs. Without `jail.nix`, a simple
 `devenv.nix` package list is accepted (see the parent README).

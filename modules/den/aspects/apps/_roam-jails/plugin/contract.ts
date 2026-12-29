@@ -1,5 +1,6 @@
 import {
 	arr,
+	bool,
 	editor,
 	type IdOf,
 	method,
@@ -18,7 +19,7 @@ export const messages = jails.messages({
 });
 export const Approval = obj({ root: str({ min: 1, max: 4096 }), digest: str({ min: 1, max: 256 }) });
 export type Approval = Static<typeof Approval>;
-const Plan = obj({ root: str(), name: str(), summary: str(), digest: str() });
+const Plan = obj({ root: str(), name: str(), summary: str(), digest: str(), hasJail: bool() });
 export type Plan = Static<typeof Plan>;
 export const Jail = jails.thing("local", {
 	implements: Machine,
@@ -37,6 +38,7 @@ export const Design = jails.remote("design", {
 	methods: {
 		browse: method(str({ max: 4096 }), obj({ root: str(), parent: str(), folders: arr(str()) })),
 		inspect: method(str({ min: 1, max: 4096 }), Plan),
+		addConfig: method(str({ min: 1, max: 4096 }), Plan),
 	},
 });
 export const Target = jails.remote("target", {

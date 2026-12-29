@@ -75,13 +75,23 @@ async function run(...args: string[]) {
 	});
 	return JSON.parse(stdout);
 }
-async function inspect(root: string): Promise<Plan> {
+async function planFrom(root: string, command: "inspect" | "add"): Promise<Plan> {
 	if (!root.startsWith("/") || (await realpath(root)) !== root)
 		throw new Error("Select a canonical absolute path");
-	const p = await run("inspect", root);
-	if (p.root !== root || ![p.summary, p.name, p.digest].every((x) => typeof x === "string" && x.length))
+	const p = await run(command, root);
+	if (
+		p.root !== root ||
+		![p.summary, p.name, p.digest].every((x) => typeof x === "string" && x.length) ||
+		typeof p.hasJail !== "boolean"
+	)
 		throw new Error("Invalid plan");
-	return { root, name: p.name, summary: p.summary, digest: p.digest };
+	return { root, name: p.name, summary: p.summary, digest: p.digest, hasJail: p.hasJail };
+}
+async function inspect(root: string): Promise<Plan> {
+	return planFrom(root, "inspect");
+}
+async function addConfig(root: string): Promise<Plan> {
+	return planFrom(root, "add");
 }
 async function build(plan: Plan) {
 	const { launcher } = await run("build", plan.root, plan.digest);
@@ -135,6 +145,10 @@ export default defineFacet((host) => {
 			inspect: async (root, ctx) => {
 				await (await ctx.get(Store, {})).guard(root, ctx);
 				return inspect(root);
+			},
+			addConfig: async (root, ctx) => {
+				await (await ctx.get(Store, {})).guard(root, ctx);
+				return addConfig(root);
 			},
 			browse: async (path) => {
 				const root = await realpath(path || homedir());

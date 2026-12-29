@@ -25,6 +25,37 @@ ro=$(build "$(inspect)")
 sed -i s/true/false/ "$p/jail.nix"
 rw=$(build "$(inspect)")
 rm "$p/jail.nix"
+# add: no manifest -> basic jail.nix, then re-inspect shows hasJail.
+a=$t/add-project
+mkdir "$a"
+[[ $(./roam-jail inspect "$a" | jq -r .hasJail) == false ]]
+before=$(./roam-jail inspect "$a" | jq -r .digest)
+# Unbuilt source mode may not resolve every default tool from host profiles;
+# the built backend resolves them from the catalogue. Check the digest only
+# when add succeeds, and always check the written file.
+if after=$(./roam-jail add "$a" 2>/dev/null | jq -r .digest); then
+  [[ $before != "$after" ]]
+  [[ $(./roam-jail inspect "$a" | jq -r .hasJail) == true ]]
+fi
+[[ -f "$a/jail.nix" ]]
+grep -Fxq '  name = "add-project";' "$a/jail.nix"
+grep -Fxq '  packages = [ "python3" "ripgrep" "git" "treefmt" "prek" "nix" "nixfmt" "statix" "nil" "nodejs" "file" "fd" "herdr-core" "chromium" "playwright-test" "playwright-mcp" "chrome-devtools-mcp" ];' "$a/jail.nix"
+grep -Fxq '  readOnly = true;' "$a/jail.nix"
+reject ./roam-jail add "$a"
+# add with only devenv.nix: jail.nix wins, devenv.nix left in place.
+d=$t/devenv-only
+mkdir "$d"
+echo '{ pkgs, ... }: { packages = with pkgs; [ git ]; }' > "$d/devenv.nix"
+./roam-jail add "$d" >/dev/null 2>&1 || true
+[[ -f "$d/jail.nix" && -f "$d/devenv.nix" ]]
+if ./roam-jail inspect "$d" >/dev/null 2>&1; then
+  ./roam-jail inspect "$d" | jq -e '.summary | contains("jail.nix (overrides devenv.nix)")' >/dev/null
+fi
+# add with a too-long basename rejects, and writes nothing.
+long=$t/$(printf 'a%.0s' $(seq 1 65))
+mkdir "$long"
+reject ./roam-jail add "$long"
+test ! -e "$long/jail.nix"
 export CLIENT=$(dirname "$(readlink -f "$(command -v pi-roam)")")/../node_modules/@earendil-works/pi-env/dist/index.js
 node --input-type=module - "$ro" "$rw" <<'JS'
 import assert from 'node:assert/strict';

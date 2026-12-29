@@ -12,6 +12,16 @@
       go
       gnutar
       gzip
+      file
+      nix
+      nixfmt
+      statix
+      nil
+      prek
+      treefmt
+      chromium
+      playwright-test
+      playwright-mcp
       ;
   },
   helpers ? [ ],

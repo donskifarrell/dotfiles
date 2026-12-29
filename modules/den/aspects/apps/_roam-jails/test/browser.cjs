@@ -68,6 +68,24 @@ const assert = require("node:assert/strict");
 			await device.waitFor();
 			console.log("PASS: selected machine only, explicit Enable survives reload");
 		}
+		if (process.argv[4]) {
+			await newMenu();
+			await click("New thing…");
+			await click("Machines");
+			await click("Local jail");
+			await p.getByLabel("Project folder").fill(process.argv[4]);
+			await click("Inspect folder");
+			await p.getByText(/No jail\.nix found/).waitFor();
+			await p.getByRole("button", { name: "Add basic jail.nix" }).click();
+			await p.getByText(/jail\.nix \(overrides devenv\.nix\)/).waitFor();
+			assert.ok(await p.getByRole("button", { name: "Make", exact: true }).isDisabled());
+			await p.getByRole("checkbox").check();
+			await click("Make");
+			await click("Refresh jail");
+			await p.getByText(/No changes detected/).waitFor();
+			await click("Cancel");
+			console.log("PASS: add basic jail.nix, re-inspect, make");
+		}
 		console.log("PASS: make, approval, refresh, jail connection, project picker");
 	} finally {
 		await browser.close();

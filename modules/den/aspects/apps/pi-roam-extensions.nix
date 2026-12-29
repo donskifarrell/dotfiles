@@ -1,6 +1,6 @@
 # Shared Pi family folder. A plugin value is a directory containing plugin.json.
 # Only trusted, pinned Roam sources belong here: these run on the server.
-{
+{ inputs, ... }: {
   den.aspects.apps.pi-roam-extensions.homeManager =
     {
       config,
@@ -19,6 +19,33 @@
       files = lib.mapAttrs' (
         name: source: lib.nameValuePair "pi/plugins/${name}" { inherit source; }
       ) cfg.plugins;
+      # Jail tools: default.nix catalogue plus herdr-core (nix-ai-tools)
+      # and chrome-devtools-mcp (this flake), which plain pkgs lacks.
+      jailTools = {
+        inherit (pkgs)
+          git
+          python3
+          nodejs
+          ripgrep
+          jq
+          fd
+          go
+          gnutar
+          gzip
+          file
+          nix
+          nixfmt
+          statix
+          nil
+          prek
+          treefmt
+          chromium
+          playwright-test
+          playwright-mcp
+          ;
+        herdr-core = inputs.nix-ai-tools.packages.${pkgs.stdenv.hostPlatform.system}.herdr-core;
+        chrome-devtools-mcp = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.chrome-devtools-mcp;
+      };
     in
     {
       options.programs.pi-roam.plugins = lib.mkOption {
@@ -35,6 +62,7 @@
           "df.llama-discovery" = import ./_roam-llama-discovery { inherit pkgs; };
           "df.jails" = import ./_roam-jails/plugin.nix {
             inherit pkgs profile;
+            tools = jailTools;
             helpers = [ fff ];
             piRoam = cfg.package;
           };

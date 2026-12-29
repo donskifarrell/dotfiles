@@ -32,6 +32,11 @@ From this repository, in a **trusted host terminal**:
 }
 ```
 
+When no `jail.nix` exists, the Make form offers **Add basic jail.nix**. It writes
+`name` from the folder, common packages and `readOnly = true`, then re-inspects and resets approval.
+The file takes precedence over any `devenv.nix`.
+The file alone does not create a machine; approve and **Make** does.
+
 To allow edits, set `readOnly = false;` and **Refresh jail → Approve and refresh** in the machine’s settings at its original place. A refresh checks the current project, profile and permissions, builds and probes the daemon before replacing the launcher. The machine ID stays the same. Finish work before approving. Server connections reset and workers reconnect on next use. Temporary files can be lost. No automatic reload. Mounts include nested files, sockets and submounts: keep the checkout free of credentials and host-control sockets. Never activate agent-edited dotfiles or run modified hooks on the host without review.
 
 If only `devenv.nix` exists we accept this narrow form (also `[ pkgs.git pkgs.ripgrep ]` without `with`):

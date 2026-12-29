@@ -45,7 +45,17 @@ RUNTIME = 'import os, sys\n' + getsource(directory) + getsource(launch)
 BASE = {'bash':'bash', 'coreutils':'env', 'findutils':'find', 'gnused':'sed',
         'gnugrep':'grep', 'gawk':'awk', 'diffutils':'diff'}
 EXTRA = {'python3':'python3', 'git':'git', 'ripgrep':'rg', 'nodejs':'node',
-         'jq':'jq', 'fd':'fd', 'go':'go', 'gzip':'gzip', 'gnutar':'tar'}
+         'jq':'jq', 'fd':'fd', 'go':'go', 'gzip':'gzip', 'gnutar':'tar',
+         'file':'file', 'nix':'nix', 'nixfmt':'nixfmt', 'statix':'statix',
+         'nil':'nil', 'prek':'prek', 'treefmt':'treefmt', 'chromium':'chromium',
+         'playwright-test':'playwright-test', 'playwright-mcp':'playwright-mcp',
+         'herdr-core':'herdr-core', 'chrome-devtools-mcp':'chrome-devtools-mcp'}
+# Default for `add`: pi-dotfiles packages plus the common Pi CLI jail
+# packages, plus the retained python3/ripgrep/git base.
+DEFAULT_PACKAGES = ['python3', 'ripgrep', 'git', 'treefmt', 'prek', 'nix',
+                    'nixfmt', 'statix', 'nil', 'nodejs', 'file', 'fd',
+                    'herdr-core', 'chromium', 'playwright-test', 'playwright-mcp',
+                    'chrome-devtools-mcp']
 CATALOG = {}  # substituted by default.nix
 RUNTIME_PATHS = {}
 if CATALOG:
@@ -97,13 +107,14 @@ def config(fd):
         except FileNotFoundError:
             continue
     else:
-        return {}, 'No jail.nix or devenv.nix: basic defaults'
+        return {}, 'No jail.nix or devenv.nix: basic defaults', False
     with os.fdopen(f, 'rb') as src:
         require(stat.S_ISREG(os.fstat(f).st_mode), 'expected regular ' + filename)
         data = src.read(8193)
     require(len(data) <= 8192, filename + ' too large')
     if filename == 'devenv.nix':
-        return devenv(data)
+        attrs, source = devenv(data)
+        return attrs, source, False
     tokens = re.findall(r'#[^\n]*|"[ A-Za-z0-9._+-]+"|[A-Za-z0-9]+|\S', data.decode('ascii'))
     tokens = iter(t for t in tokens if not t.startswith('#'))
     def take():
@@ -133,10 +144,10 @@ def config(fd):
             attrs[key] = value == 'true'
         require(take() == ';', 'expected semicolon')
     require(not take(), 'trailing input')
-    return attrs, 'jail.nix (overrides devenv.nix) SHA256 ' + hashlib.sha256(data).hexdigest()
+    return attrs, 'jail.nix (overrides devenv.nix) SHA256 ' + hashlib.sha256(data).hexdigest(), True
 
 
-def inspect(root, state):
+def check_root(root, state):
     require(root.startswith('/') and re.fullmatch(r'/[A-Za-z0-9_./+ -]+', root)
             and all(c not in ('', '.', '..') for c in root.split('/')[1:]),
             'use a canonical absolute directory with simple ASCII components')
@@ -151,10 +162,14 @@ def inspect(root, state):
         target = home / sensitive
         require(path != target and target not in path.parents and path not in target.parents,
                 'refusing sensitive host directory')
+    return path
+
+def inspect(root, state):
+    path = check_root(root, state)
     fd, identity = directory(root)
     try:
         require(os.fstat(fd).st_uid == os.getuid(), 'select a project you own')
-        cfg, source = config(fd)
+        cfg, source, has_jail = config(fd)
     finally:
         os.close(fd)
     packages = BASE | {k: EXTRA[k] for k in cfg.get('packages', [])}
@@ -203,13 +218,44 @@ def inspect(root, state):
     plan = dict(root=root, identity=identity, uid=os.getuid(), argv=argv)
     content = f'#!{interpreter} -I\n' + RUNTIME + 'launch(' + repr(plan) + ')\n'
     digest = hashlib.sha256((summary+'\0'+content).encode()).hexdigest()
-    return dict(root=root, name=cfg.get('name',path.name), summary=summary, digest=digest), content
+    return dict(root=root, name=cfg.get('name',path.name), summary=summary, digest=digest,
+                hasJail=has_jail), content
+
+
+def add(root, state):
+    # Write a basic jail.nix only when none exists. A devenv.nix is left in
+    # place, but jail.nix takes precedence over it. Re-inspect afterwards so
+    # the caller reviews the new digest before building.
+    path = check_root(root, state)
+    name = path.name
+    require(1 <= len(name) <= 64 and re.fullmatch(r'[ A-Za-z0-9._+-]+', name),
+            'project name cannot be used in a basic jail.nix')
+    content = ('{\n  name = "' + name + '";\n'
+               '  packages = [ ' + ' '.join('"' + p + '"' for p in DEFAULT_PACKAGES) + ' ];\n'
+               '  readOnly = true;\n}\n')
+    fd, _identity = directory(root)
+    try:
+        require(os.fstat(fd).st_uid == os.getuid(), 'select a project you own')
+        try:
+            new_fd = os.open('jail.nix', os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NONBLOCK,
+                             0o644, dir_fd=fd)
+        except FileExistsError:
+            raise ValueError('jail.nix already exists')
+        with os.fdopen(new_fd, 'w', encoding='ascii') as out:
+            out.write(content)
+            out.flush()
+            os.fsync(out.fileno())
+    finally:
+        os.close(fd)
+    return inspect(root, state)[0]
 
 
 def main(args):
-    require((len(args)==2 and args[0]=='inspect') or (len(args)==3 and args[0]=='build'),
-            'usage: roam-jail inspect ABS_DIR | build ABS_DIR DIGEST')
+    require((len(args)==2 and args[0] in ('inspect', 'add')) or (len(args)==3 and args[0]=='build'),
+            'usage: roam-jail inspect ABS_DIR | add ABS_DIR | build ABS_DIR DIGEST')
     state = Path.home() / '.roam-jails'
+    if args[0] == 'add':
+        return add(args[1], state)
     result, content = inspect(args[1], state)
     if args[0]=='inspect':
         return result

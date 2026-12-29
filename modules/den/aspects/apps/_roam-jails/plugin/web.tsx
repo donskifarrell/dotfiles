@@ -107,7 +107,26 @@ function Make({ blocked, onState }: MakeProps<Approval>) {
 				<>
 					<Text>Requested access</Text>
 					<Review summary={plan.summary} />
-					<Text>Open /workspace on this machine. Check which machines the project grants to agents.</Text>
+					{!plan.hasJail && (
+					<>
+						<Text>
+							No jail.nix found. Add a basic one for this project: name from the folder, common packages, read-only. It takes precedence over any devenv.nix.
+						</Text>
+						<Button
+							disabled={busy}
+							onClick={() =>
+								action.run(async (ctx) => {
+									if (!owner) return;
+									approve(false);
+									show(await owner.plain.addConfig(plan.root, ctx));
+								})
+							}
+						>
+							Add basic jail.nix
+						</Button>
+					</>
+				)}
+				<Text>Open /workspace on this machine. Check which machines the project grants to agents.</Text>
 					<label>
 						<input
 							type="checkbox"
