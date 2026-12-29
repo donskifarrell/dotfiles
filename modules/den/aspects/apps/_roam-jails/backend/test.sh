@@ -51,6 +51,23 @@ echo '{ pkgs, ... }: { packages = with pkgs; [ git ]; }' > "$d/devenv.nix"
 if ./roam-jail inspect "$d" >/dev/null 2>&1; then
   ./roam-jail inspect "$d" | jq -e '.summary | contains("jail.nix (overrides devenv.nix)")' >/dev/null
 fi
+# enableNix is opt-in: summary shows the private store only when set.
+e=$t/enable-nix
+mkdir "$e"
+printf '{ name = "enable-nix"; packages = [ "git" ]; enableNix = true; }\n' > "$e/jail.nix"
+./roam-jail inspect "$e" | jq -e '.summary | contains("Private writable Nix store")' >/dev/null
+printf '{ name = "no-nix"; packages = [ "git" ]; }\n' > "$e/jail.nix"
+./roam-jail inspect "$e" | jq -e '(.summary | contains("Private writable Nix store")) | not' >/dev/null
+# enableNix build: private store/var are created and the db is seeded.
+nb=$t/nix-build
+mkdir "$nb"
+printf '{ name = "nix-build"; packages = [ "git" ]; enableNix = true; }\n' > "$nb/jail.nix"
+digest=$(./roam-jail inspect "$nb" | jq -er .digest)
+./roam-jail build "$nb" "$digest" >/dev/null
+id=$(printf '%s' "$nb" | sha256sum | cut -c1-16)
+test -d "$HOME/.roam-jails/nix-store-$id"
+test -d "$HOME/.roam-jails/nix-var-$id"
+test -f "$HOME/.roam-jails/nix-var-$id/nix/db/db.sqlite"
 # add with a too-long basename rejects, and writes nothing.
 long=$t/$(printf 'a%.0s' $(seq 1 65))
 mkdir "$long"

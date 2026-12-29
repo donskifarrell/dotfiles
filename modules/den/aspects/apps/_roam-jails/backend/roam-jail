@@ -125,7 +125,7 @@ def config(fd):
     require(take() == '{', 'expected a literal jail.nix attribute set')
     attrs = {}
     while (key := take()) != '}':
-        require(key in ('name','packages','readOnly') and key not in attrs and take() == '=',
+        require(key in ('name','packages','readOnly','enableNix') and key not in attrs and take() == '=',
                 'unknown, duplicate or invalid jail.nix field; see backend/README.md')
         if key == 'packages':
             require(take() == '[', 'expected list')
@@ -173,6 +173,9 @@ def inspect(root, state):
     finally:
         os.close(fd)
     packages = BASE | {k: EXTRA[k] for k in cfg.get('packages', [])}
+    enable_nix = cfg.get('enableNix', False)
+    if enable_nix and 'nix' not in packages:
+        packages['nix'] = 'nix'
     roots = {k: store(CATALOG[k] if k in CATALOG else installed(v)) for k,v in packages.items()}
     arch = {'x86_64':'x64','aarch64':'arm64'}[platform.machine()]
     daemon = Path(RUNTIME_PATHS.get('piRoam') or installed('pi-roam')).resolve(strict=True).parents[1] / 'pi-env' / ('pi-env-linux-' + arch) / 'pi-env'
@@ -190,6 +193,9 @@ def inspect(root, state):
     shell = roots['bash'] + '/bin/bash'
     env = dict(PATH=':'.join(p+'/bin' for p in roots.values()), HOME='/home/agent',
                SHELL=shell, USER='agent', LOGNAME='agent', LANG='C.UTF-8', TERM='xterm-256color')
+    if enable_nix:
+        env['NIX_REMOTE'] = ''
+        env['NIX_STORE_DIR'] = '/nix/store'
     argv = [bwrap, '--unshare-all', '--unshare-user', '--disable-userns', '--die-with-parent',
             '--new-session', '--cap-drop', 'ALL', '--hostname', 'jail', '--proc', '/proc',
             '--dev', '/dev', '--tmpfs', '/tmp', '--tmpfs', env['HOME'], '--dir', '/etc']
@@ -197,6 +203,17 @@ def inspect(root, state):
     if profile:
         for folder in ('prompts', 'skills'):
             argv.extend(['--ro-bind', profile+'/'+folder, env['HOME']+'/.config/pi/'+folder])
+    if enable_nix:
+        # Private writable store, per project. Bound before the closure so
+        # read-only closure entries overlay individual store paths. No host
+        # daemon or host store is accessible.
+        store_id = hashlib.sha256(str(path).encode()).hexdigest()[:16]
+        nix_store = str(state / ('nix-store-' + store_id))
+        nix_var = str(state / ('nix-var-' + store_id))
+        nix_conf = str(state / ('nix.conf-' + store_id))
+        argv.extend(['--dir', '/nix', '--bind', nix_var, '/nix/var',
+                     '--bind', nix_store, '/nix/store',
+                     '--dir', '/etc/nix', '--ro-bind', nix_conf, '/etc/nix/nix.conf'])
     for p in sorted(set(closure)):
         argv.extend(['--ro-bind', p, p])
     for k,v in env.items():
@@ -209,6 +226,7 @@ def inspect(root, state):
         *(['Shared read-only Roam prompts and skills: ' + profile] if profile else []),
         source + '; no shell hooks or imports',
         f'{root} (including nested mounts) -> /workspace: ' + ('READ ONLY' if readonly else 'READ/WRITE'),
+        *([f'Private writable Nix store: /nix/store -> {nix_store} (single-user mode, NIX_REMOTE="", sandbox=false); host store and daemon not accessible.'] if enable_nix else []),
         'Isolated network (loopback only); no host home, Nix daemon or forwarded sockets.',
         'Project sockets remain accessible. Private /proc, minimal /dev, fresh /tmp and /home/agent per connection.',
         'Native host resources, no added quotas. Read-only Nix packages + dependencies:',
@@ -219,7 +237,7 @@ def inspect(root, state):
     content = f'#!{interpreter} -I\n' + RUNTIME + 'launch(' + repr(plan) + ')\n'
     digest = hashlib.sha256((summary+'\0'+content).encode()).hexdigest()
     return dict(root=root, name=cfg.get('name',path.name), summary=summary, digest=digest,
-                hasJail=has_jail), content
+                hasJail=has_jail, enableNix=enable_nix), content, closure
 
 
 def add(root, state):
@@ -256,11 +274,39 @@ def main(args):
     state = Path.home() / '.roam-jails'
     if args[0] == 'add':
         return add(args[1], state)
-    result, content = inspect(args[1], state)
+    result, content, closure = inspect(args[1], state)
     if args[0]=='inspect':
         return result
     require(args[2]==result['digest'], 'configuration or project changed; inspect again')
     state.mkdir(mode=0o700, exist_ok=True)
+    if result.get('enableNix'):
+        # Same per-project ids as inspect(): create the private store, db
+        # and generated nix.conf the launcher binds.
+        store_id = hashlib.sha256(args[1].encode()).hexdigest()[:16]
+        nix_store_dir = state / ('nix-store-' + store_id)
+        nix_var_dir = state / ('nix-var-' + store_id)
+        for sub in ('nix-store-' + store_id, 'nix-var-' + store_id):
+            d = state / sub
+            d.mkdir(mode=0o700, exist_ok=True)
+            os.chmod(d, 0o700)
+        conf = state / ('nix.conf-' + store_id)
+        conf.write_text('experimental-features = nix-command flakes\nsandbox = false\n')
+        os.chmod(conf, 0o444)
+        # Seed the private db with the closure, like register-nix-paths in
+        # microvm-guest.nix: generate closure-info from the host store
+        # (read-only), then load it into the private var db so Nix treats
+        # the read-only bound paths as valid and reuses them.
+        nix_store_bin = RUNTIME_PATHS.get('nixStore') or str(SYSTEM / 'nix-store')
+        info = subprocess.check_output([nix_store_bin, '--query', '--closure-info', *closure], text=True)
+        db_file = state / ('nix-db-' + store_id)
+        db_file.write_text(info)
+        os.chmod(db_file, 0o444)
+        seed_env = dict(os.environ, NIX_STORE_DIR=str(nix_store_dir),
+                        NIX_VAR=str(nix_var_dir), NIX_STATE_DIR=str(nix_var_dir / 'nix'))
+        with db_file.open() as src:
+            subprocess.check_output([nix_store_bin, '--load-db'], stdin=src, env=seed_env)
+        require((nix_var_dir / 'nix' / 'db' / 'db.sqlite').is_file(),
+                'failed to seed private Nix db')
     fd, _ = directory(str(state))
     st = os.fstat(fd)
     require(st.st_uid==os.getuid() and st.st_mode & 0o077 == 0, 'need private launcher directory')

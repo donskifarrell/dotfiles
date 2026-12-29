@@ -20,4 +20,5 @@
     "chrome-devtools-mcp"
   ];
   readOnly = false;
+  enableNix = true;
 }

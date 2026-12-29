@@ -59,5 +59,15 @@ forwarded environment, Nix daemon or extra resource caps. This shares the host
 kernel; not a VM or a defense against exhaustion. Restrict other machine and
 plugin permissions separately.
 
+Opt in to a private writable Nix store with `enableNix = true;` in `jail.nix`
+(default off, like `readOnly`). The jail then binds a per-project private
+`/nix/store` and `/nix/var` under `~/.roam-jails/`, sets `NIX_REMOTE=""` and
+`sandbox = false` in a generated `/etc/nix/nix.conf`, and forces the `nix`
+package into the closure. At build, the closure is seeded into the private
+`/nix/var` database (`nix-store --query --closure-info` then `--load-db`,
+as in `register-nix-paths`), so Nix treats the read-only bound paths as
+valid and reuses them instead of rebuilding. No host daemon or host store
+is accessible.
+
 `./test.sh` uses temporary state, jq and Node with the installed Pi client to
 test approvals, replacements, isolation, file writes and real daemon commands.
