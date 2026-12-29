@@ -32,6 +32,7 @@
             inherit pkgs;
             runtime = fff;
           };
+          "df.llama-discovery" = import ./_roam-llama-discovery { inherit pkgs; };
           "df.jails" = import ./_roam-jails/plugin.nix {
             inherit pkgs profile;
             helpers = [ fff ];

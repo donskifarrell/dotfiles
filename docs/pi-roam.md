@@ -16,6 +16,31 @@ A value can also be the plugin subdirectory of a locked, non-flake source input,
 For external use of Local jails, share **only** `modules/den/aspects/apps/_roam-jails/`. Its `plugin.nix` takes
 `{ pkgs }` without Den or this profile. See its README. Never publish your built profile.
 
+## Migrate llama.cpp discovery
+
+Home Manager installs [df.llama-discovery](../modules/den/aspects/apps/_roam-llama-discovery/README.md)
+for all named Pis. The default Pi previously linked to `~/dev/pi-llama-discovery`. Both sources use
+one plugin ID. Pi can refuse both if you leave the manual source installed.
+
+1. Build the new configuration before you activate it. Keep the old source folder for rollback.
+2. Finish active local model requests. In the default Pi, remove only the manual source. Pi retains
+   plugin data. The provider will be unavailable until you activate the new configuration.
+
+   ```bash
+   pi-roam plugin remove "$HOME/dev/pi-llama-discovery"
+   ```
+
+3. Switch to the new configuration. Restart the default Pi. Check `pi-roam plugin list` for one
+   loaded `df.llama-discovery`. In Global settings, refresh **llama.cpp (auto)** and check a saved
+   model override. The router must serve `http://127.0.0.1:8080/v1/models`.
+
+For rollback, switch back to the previous Home Manager generation first. Check that the family
+plugin is gone. Then restore the original link:
+
+```bash
+pi-roam plugin install "$HOME/dev/pi-llama-discovery"
+```
+
 ## Indexed search
 
 `df.fff` is a separate [standalone plugin](../modules/den/aspects/apps/_roam-fff/README.md).

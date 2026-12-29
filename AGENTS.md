@@ -208,7 +208,8 @@ live in `_pi/AGENTS.md`. Edit `_pi/`, never the copies.
 **Pi Roam** ([docs/pi-roam.md](docs/pi-roam.md)): `apps.pi-roam` packages the server. `apps.pi-roam-extensions`
 installs trusted plugins and a generated CLI profile subset in `~/.config/pi`. Edit `_pi/`, not the output. Local jail
 machines are separate from the CLI launcher. The packaged server requires opt-in for other inherited machines. The standalone `_roam-fff/` plugin
-runs native searches on the selected machine only. Use Refresh jail after profile or helper changes.
+runs native searches on the selected machine only. `_roam-llama-discovery/` supplies the local model provider.
+Remove its manual source before the first switch. See the migration order in `docs/pi-roam.md`. Use Refresh jail after profile or helper changes.
 
 ## Sandboxed microVMs for agents — `scoite` (abhaile)
 

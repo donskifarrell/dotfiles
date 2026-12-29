@@ -1,0 +1,20 @@
+{
+  "name": "pi-llama-discovery",
+  "private": true,
+  "version": "1.1.0",
+  "type": "module",
+  "description": "Lists the local llama.cpp router's chat models in Pi Roam and tracks catalog changes.",
+  "exports": {
+    "./contract": "./contract.ts"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "^1.12.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-roam": "1.12.0"
+  },
+  "keywords": [
+    "pi-roam-plugin"
+  ],
+  "license": "UNLICENSED"
+}

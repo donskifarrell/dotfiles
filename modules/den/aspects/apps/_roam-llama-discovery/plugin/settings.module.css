@@ -1,0 +1,72 @@
+.card {
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.card summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.card small {
+  float: right;
+  opacity: 0.65;
+  font-weight: 400;
+}
+.card fieldset {
+  display: grid;
+  min-width: 0;
+  border: none;
+  padding: 14px 0 0;
+  margin: 0;
+  gap: 12px;
+}
+.card label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+}
+.card p {
+  margin: 0;
+  opacity: 0.75;
+  font-size: 13px;
+}
+.card input,
+.card select,
+.card button {
+  font: inherit;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  padding: 7px;
+  border-radius: 6px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.card option {
+  color: CanvasText;
+  background: Canvas;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+  gap: 10px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.card button {
+  cursor: pointer;
+}
+.card button:first-child {
+  background: #17634f;
+  color: white;
+}
+.card button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

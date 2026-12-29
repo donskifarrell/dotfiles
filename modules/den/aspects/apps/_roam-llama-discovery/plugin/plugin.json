@@ -1,0 +1,7 @@
+{
+  "name": "df.llama-discovery",
+  "version": "1.1.0",
+  "title": "llama.cpp discovery",
+  "description": "Lists the local llama.cpp router's chat models in Pi Roam and tracks catalog changes.",
+  "requires": ["pi.providers"]
+}
