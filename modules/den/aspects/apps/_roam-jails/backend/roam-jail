@@ -166,7 +166,8 @@ def inspect(root, state):
     store(bwrap)
     interpreter = str(Path(sys.executable).resolve(strict=True))
     store(interpreter)
-    closure = subprocess.check_output([RUNTIME_PATHS.get('nixStore', str(SYSTEM / 'nix-store')), '-qR', store(daemon), *roots.values()],
+    helpers = RUNTIME_PATHS.get('helpers', [])
+    closure = subprocess.check_output([RUNTIME_PATHS.get('nixStore', str(SYSTEM / 'nix-store')), '-qR', store(daemon), *roots.values(), *helpers],
                                       text=True, cwd='/').splitlines()
     require(closure and all(re.fullmatch('/nix/store/[a-z0-9]{32}-[a-zA-Z0-9+._?=-]+', p)
                             for p in closure), 'invalid closure')
@@ -196,6 +197,7 @@ def inspect(root, state):
         'Isolated network (loopback only); no host home, Nix daemon or forwarded sockets.',
         'Project sockets remain accessible. Private /proc, minimal /dev, fresh /tmp and /home/agent per connection.',
         'Native host resources, no added quotas. Read-only Nix packages + dependencies:',
+        *('Read-only helper: ' + p for p in helpers),
         *(k + ': ' + v for k,v in roots.items()), 'Daemon: ' + daemon,
         f'Full read-only closure ({len(closure)} paths):', *sorted(closure)])
     plan = dict(root=root, identity=identity, uid=os.getuid(), argv=argv)

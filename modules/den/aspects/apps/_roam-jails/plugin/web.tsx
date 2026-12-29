@@ -14,7 +14,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { MachineSettingsExtras } from "@earendil-works/pi-roam/v1/web/environments";
 import { useState } from "react";
-import { type Approval, Design, Jail, messages, type Plan } from "./contract.ts";
+import { type Approval, Design, Jail, messages, type Plan, Refresh } from "./contract.ts";
 
 export default defineFacet((_host, self) => {
 	thingPage(self, Jail, {
@@ -107,10 +107,7 @@ function Make({ blocked, onState }: MakeProps<Approval>) {
 				<>
 					<Text>Requested access</Text>
 					<Review summary={plan.summary} />
-					<Text>
-						Open /workspace on this machine. Disable This device and other unwanted machines in the project before
-						running agents.
-					</Text>
+					<Text>Open /workspace on this machine. Check which machines the project grants to agents.</Text>
 					<label>
 						<input
 							type="checkbox"
@@ -131,12 +128,73 @@ function Settings({ workspace, thing, readOnly, held }: ThingSettingsProps<typeo
 		<Stack gap="medium">
 			<Text>Project folder inside the jail: /workspace</Text>
 			{summary && <Review summary={summary} />}
-			<Text>Configuration is pinned. Create another jail to apply changes.</Text>
+			{summary && !readOnly && <RefreshPanel key={thing} machine={thing} summary={summary} />}
 			<MachineSettingsExtras machine={thing} readOnly={readOnly} workspace={workspace} />
 		</Stack>
 	);
 }
 
+function RefreshPanel({
+	machine,
+	summary,
+}: {
+	machine: ThingSettingsProps<typeof Jail>["thing"];
+	summary: string;
+}) {
+	const hold = useHeld(Refresh, { machine }, NONE);
+	const owner = hold.kind === "ready" ? hold.held : undefined;
+	const action = useAction(owner);
+	const [review, setReview] = useState<{ plan: Plan; previous: string }>();
+	const [done, setDone] = useState(false);
+	if (!owner) return null;
+	return (
+		<Stack gap="small">
+			<Button
+				disabled={action.pending}
+				onClick={() =>
+					action.run(async (ctx) => {
+						setDone(false);
+						setReview(undefined);
+						setReview(await owner.plain.preview(ctx));
+					})
+				}
+			>
+				Refresh jail
+			</Button>
+			{review && (
+				<>
+					<Text>
+						{summary.startsWith("Approval: " + review.plan.digest + "\n")
+							? "No changes detected. You can still rebuild."
+							: "Proposed configuration"}
+					</Text>
+					<Review summary={review.plan.summary} />
+					<Text>
+						Applies to everyone using this machine. Finish running work first. Connections will reset and temporary
+						files may be lost.
+					</Text>
+					<Button
+						disabled={action.pending}
+						onClick={() =>
+							action.run(async (ctx) => {
+								setReview(undefined);
+								await owner.plain.apply({ previous: review.previous, digest: review.plan.digest }, ctx);
+								setDone(true);
+							})
+						}
+					>
+						Approve and refresh
+					</Button>
+					<Button disabled={action.pending} onClick={() => setReview(undefined)}>
+						Cancel
+					</Button>
+				</>
+			)}
+			{done && <Text>Jail refreshed. Workers reconnect on next use.</Text>}
+			<ErrorLine text={action.error} />
+		</Stack>
+	);
+}
 function Review({ summary }: { summary: string }) {
 	const [main, paths] = summary.split("Full read-only closure ");
 	const style = { whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: "0.85em" } as const;

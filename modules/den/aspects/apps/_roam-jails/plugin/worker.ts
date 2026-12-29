@@ -16,6 +16,7 @@ function connect(launcher: string) {
 	const connection = new Connection({ command: [launcher] });
 	const http = connectionFetch(connection);
 	return {
+		launcher,
 		connection,
 		http,
 		close() {
@@ -33,7 +34,8 @@ function pool() {
 			const path = await chord(async (c) => (await c.get(Target, { workspace, machine })).launcher(c), ctx);
 			if (closed || !path.startsWith("/")) throw new Error("Jail unavailable");
 			let opened = active.get(machine);
-			if (!opened) {
+			if (opened?.launcher !== path) {
+				opened?.close();
 				opened = connect(path);
 				active.set(machine, opened);
 			}

@@ -10,6 +10,7 @@
     }:
     let
       cfg = config.programs.pi-roam;
+      fff = import ./_roam-fff/runtime { inherit pkgs; };
       prompts = if builtins.pathExists ./_pi/prompts then ./_pi/prompts else "/dev/null";
       profile = pkgs.runCommand "pi-roam-profile" { } ''
         ${pkgs.python3}/bin/python3 ${./_roam-profile.py} \
@@ -27,8 +28,13 @@
       };
       config = {
         programs.pi-roam.plugins = {
+          "df.fff" = import ./_roam-fff {
+            inherit pkgs;
+            runtime = fff;
+          };
           "df.jails" = import ./_roam-jails/plugin.nix {
             inherit pkgs profile;
+            helpers = [ fff ];
             piRoam = cfg.package;
           };
         };

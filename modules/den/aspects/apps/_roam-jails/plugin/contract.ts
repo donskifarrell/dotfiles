@@ -46,3 +46,15 @@ export const Target = jails.remote("target", {
 	admission: obj({}),
 	methods: { launcher: method(undefined, str()) },
 });
+
+// Keep the initial machine contract and persisted documents compatible with v1.
+export const Refresh = jails.remote("refresh", {
+	version: 1,
+	params: { machine: MachineId },
+	hostAddress: () => Server(),
+	admission: obj({}),
+	methods: {
+		preview: method(undefined, obj({ plan: Plan, previous: str() })),
+		apply: method(obj({ previous: str(), digest: str() }), str()),
+	},
+});

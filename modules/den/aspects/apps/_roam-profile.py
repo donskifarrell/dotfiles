@@ -23,7 +23,7 @@ result = [parts[0].strip(), *(f'## {name}\n{sections[name].rstrip()}' for name i
 result.append('''## Pi Roam roles
 
 Use only available skills, tools and models. Skip missing CLI-only skills, including
-ponytail and ponytail-review. Use rg and find instead of ffgrep and fffind when available.
+ponytail and ponytail-review. Prefer ffgrep and fffind when offered as tools. Otherwise use rg for text and fd or find for paths. Use a matching tool for exact or exhaustive queries.
 CLI model aliases and local endpoints are not configured by these instructions.
 Never switch machines or enable extra tools to implement a role. A role is a brief,
 not a permission grant. For a named delegation, pass its brief and the task to a

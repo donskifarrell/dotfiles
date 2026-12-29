@@ -62,6 +62,8 @@
         installPhase = ''
           mkdir -p $out/lib/pi-roam $out/bin
           cp -r bin node_modules $out/lib/pi-roam/
+          (cd "$out/lib/pi-roam/node_modules/@earendil-works/pi-roam" && \
+            ${pkgs.python3}/bin/python3 ${./_roam-machine-policy.py})
           ln -s ${node} $out/lib/pi-roam/node
           ln -s ${piEnv} $out/lib/pi-roam/pi-env
           ln -s $out/lib/pi-roam/bin/pi-roam $out/bin/pi-roam

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "df.fff",
+  "version": "0.1.0",
+  "title": "FFF search",
+  "description": "Indexed file and content search on the conversation's machine.",
+  "requires": ["pi.harness", "pi.environments"]
+}

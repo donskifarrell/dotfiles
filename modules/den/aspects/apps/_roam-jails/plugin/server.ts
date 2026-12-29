@@ -38,8 +38,9 @@ import {
 	machineGone,
 	MachineHosts,
 	machineStatus,
+	reconnectMachine,
 } from "@earendil-works/pi-roam/v1/server/environments";
-import { Design, Jail, jails, messages, type Plan, Target } from "./contract.ts";
+import { Design, Jail, jails, messages, type Plan, Refresh, Target } from "./contract.ts";
 
 const RecordSchema = obj({ launcher: str(), summary: str() });
 const Records = jails.document("records", {
@@ -56,7 +57,7 @@ const Store = jails.local("store", {
 	members: {
 		records: keyed(RecordSchema),
 		guard: method(str()),
-		save: method(obj({ machine: MachineId, value: RecordSchema })),
+		save: method(obj({ machine: MachineId, value: RecordSchema, previous: str() })),
 		remove: method(MachineId),
 	},
 });
@@ -82,6 +83,19 @@ async function inspect(root: string): Promise<Plan> {
 		throw new Error("Invalid plan");
 	return { root, name: p.name, summary: p.summary, digest: p.digest };
 }
+async function build(plan: Plan) {
+	const { launcher } = await run("build", plan.root, plan.digest);
+	if (typeof launcher !== "string" || !launcher.startsWith("/")) throw new Error("Invalid launcher");
+	return { launcher, summary: ["Approval: " + plan.digest, "Root: " + plan.root, plan.summary].join("\n") };
+}
+// v1 saved only the display summary. Its mount line uses a restricted ASCII path.
+function savedRoot(summary: string) {
+	const root =
+		/^Root: (\/[^\n]+)$/m.exec(summary)?.[1] ??
+		/^(\/[^\n]+) \(including nested mounts\) -> \/workspace: (?:READ ONLY|READ\/WRITE)$/m.exec(summary)?.[1];
+	if (!root) throw new Error("No saved project directory");
+	return root;
+}
 export default defineFacet((host) => {
 	host.serve(Store, (_, self) => {
 		const records = self.document(Records);
@@ -97,10 +111,11 @@ export default defineFacet((host) => {
 				}
 				return null;
 			},
-			save: async ({ machine, value }, ctx) => {
+			save: async ({ machine, value, previous }, ctx) => {
 				await records.change(
 					machine,
 					(d) => {
+						if (d.launcher !== previous) throw new Error("Approval changed; review again");
 						d.launcher = value.launcher;
 						d.summary = value.summary;
 					},
@@ -130,6 +145,39 @@ export default defineFacet((host) => {
 				return { root, parent: dirname(root), folders };
 			},
 		}),
+		{ admit: admitOwner },
+	);
+	host.serve(
+		Refresh,
+		({ machine }, _principal, _admitted, self) => {
+			const store = self.get(Store, {});
+			async function current(ctx: Context) {
+				const row = await store.records.get(machine, ctx);
+				if (!row?.launcher) throw new Error("Unknown jail");
+				const root = savedRoot(row.summary);
+				await store.guard(root, ctx);
+				return { plan: await inspect(root), previous: row.launcher };
+			}
+			return {
+				preview: current,
+				apply: async ({ previous, digest }, ctx) => {
+					const next = await current(ctx);
+					if (next.previous !== previous || next.plan.digest !== digest)
+						throw new Error("Jail or configuration changed; review again");
+					const value = await build(next.plan);
+					// Verify a fresh daemon before dropping the current connection.
+					const probe = new Connection({ command: [value.launcher] });
+					try {
+						await probe.info(ctx.abortSignal);
+					} finally {
+						probe.close();
+					}
+					await store.save({ machine, value, previous }, ctx);
+					await reconnectMachine(machine, ctx);
+					return digest;
+				},
+			};
+		},
 		{ admit: admitOwner },
 	);
 	host.serve(
@@ -165,10 +213,8 @@ export default defineFacet((host) => {
 			await (await ctx.get(Store, {})).guard(input.root, ctx);
 			const plan = await inspect(input.root);
 			if (plan.digest !== input.digest) throw new Error("Project changed; inspect it again");
-			const { launcher } = await run("build", plan.root, plan.digest);
-			if (typeof launcher !== "string" || !launcher.startsWith("/")) throw new Error("Invalid launcher");
-			const summary = ["Approval: " + plan.digest, plan.summary].join("\n");
-			await (await ctx.get(Store, {})).save({ machine: thing, value: { launcher, summary } }, ctx);
+			const value = await build(plan);
+			await (await ctx.get(Store, {})).save({ machine: thing, value, previous: "" }, ctx);
 		},
 		deleted: async (machine, ctx) => {
 			await machineGone(machine, ctx);

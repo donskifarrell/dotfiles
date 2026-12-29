@@ -32,7 +32,7 @@ From this repository, in a **trusted host terminal**:
 }
 ```
 
-To allow edits, set `readOnly = false;` and **create a new jail**. Existing machines never reload policy from the working tree. Mounts include nested files, sockets and submounts: keep the checkout free of credentials and host-control sockets. Never activate agent-edited dotfiles or run modified hooks on the host without review.
+To allow edits, set `readOnly = false;` and **Refresh jail → Approve and refresh** in the machine’s settings at its original place. A refresh checks the current project, profile and permissions, builds and probes the daemon before replacing the launcher. The machine ID stays the same. Finish work before approving. Server connections reset and workers reconnect on next use. Temporary files can be lost. No automatic reload. Mounts include nested files, sockets and submounts: keep the checkout free of credentials and host-control sockets. Never activate agent-edited dotfiles or run modified hooks on the host without review.
 
 If only `devenv.nix` exists we accept this narrow form (also `[ pkgs.git pkgs.ripgrep ]` without `with`):
 
@@ -55,7 +55,7 @@ import ./roam-jails/default.nix {
 }
 ```
 
-Set `ROAM_JAIL_BACKEND` to the absolute resulting `bin/roam-jail` before starting Pi. Keep that derivation in a profile or GC root. The installed `pi-roam` must still provide its matching daemon. Source launchers do not independently root store paths. After GC or Pi upgrades, create a fresh machine if old dependencies disappear.
+Set `ROAM_JAIL_BACKEND` to the absolute resulting `bin/roam-jail` before starting Pi. Keep that derivation in a profile or GC root. The installed `pi-roam` must still provide its matching daemon. Source launchers do not independently root store paths. After GC or Pi upgrades, refresh the machine if old dependencies disappear.
 
 ## Validation
 

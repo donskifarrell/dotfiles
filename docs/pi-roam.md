@@ -13,8 +13,19 @@ den.aspects.apps.example.homeManager.programs.pi-roam.plugins."example.tools" = 
 ```
 
 A value can also be the plugin subdirectory of a locked, non-flake source input, or a derivation.
-For external use, share **only** `modules/den/aspects/apps/_roam-jails/`. Its `plugin.nix` takes
+For external use of Local jails, share **only** `modules/den/aspects/apps/_roam-jails/`. Its `plugin.nix` takes
 `{ pkgs }` without Den or this profile. See its README. Never publish your built profile.
+
+## Indexed search
+
+`df.fff` is a separate [standalone plugin](../modules/den/aspects/apps/_roam-fff/README.md).
+Use `ffgrep` for contents and `ffind` or `fffind` for paths. Results are limited to 30 by default,
+100 at most and 32 KiB. Use `rescan: true` after edits if needed. Keep `rg` and `fd`/`find` for
+exhaustive searches or machines without FFF. Settings → FFF search is independent of Coding tools:
+disable both sets when restricting file reads. Both path aliases share a switch.
+
+The index runs in the selected machine folder. The workstation supplies the pinned helper to
+Local jails as a read-only closure, not a project package. No `jail.nix` change is needed.
 
 ## Shared instructions
 
@@ -27,19 +38,35 @@ imported. Slash commands request delegation. They do not enforce roles or change
 Home Manager owns `pi/AGENTS.md`, `pi/skills` and `pi/prompts` in XDG config. Do not keep hand edits
 there. Only public, non-secret data belongs in these store outputs. Roam reads the server's global
 instructions. Skills and slash templates are machine-local. New Local jails get read-only copies
-of the two directories as mounts. Existing launchers stay pinned; recreate a jail after a profile
-update. SSH machines need their own skills and prompts.
+of the two directories as mounts. After a profile update, load the new plugin, then open the machine in its original place.
+Choose **Refresh jail → Approve and refresh** after checking the new access. Finish work first.
+Connections reset. Ephemeral files can be lost. The machine ID and project links stay the same. SSH machines need their own skills and prompts.
+
+## Machine policy (packaged server only)
+
+`_roam-machine-policy.py` patches the pinned server. This is not a feature of the standalone jail plugin.
+Global retains its machine list. Projects and sessions deny inherited machines by default for both people
+and agents. A new project or session enables the selected machine (including a usable session preset).
+No fallback to host scratch when the preset is unavailable. A session without a machine can still chat.
+Machines created directly in a place are local to it. This does not isolate trusted server code or stop
+processes already running. A user with permission to enable a machine grants it to that place.
+
+**Upgrade:** existing projects and sessions have no automatic grant. Open **Settings → Disabled here →
+Enable** for the required machine, first on the project and then the session. A session cannot override a
+parent denial. Check additional machines after moving a workspace. Review the patch on each Roam upgrade;
+it checks exact source anchors and stops the package build if they no longer match.
 
 ## After a switch
 
 1. Review existing `~/.config/pi` files for conflicts. Do not force overwrites. After your normal
-   switch, run `pi-roam apply` on the intended running instance, or start it normally.
-2. Check `pi-roam plugin list` for `df.jails`. Check Global → AGENTS.md files, Skills and Prompt
+   switch, restart the intended Pi with the new binary. `pi-roam apply` alone only reloads plugins.
+2. Check `pi-roam plugin list` for `df.jails` and `df.fff`. Check Global → AGENTS.md files, Skills and Prompt
    templates. Keep the server global instructions and user skills/templates on.
 3. In a new session type `/scout` with a read-only question. Check `/adversary`, `/fullstack`,
    `/local-worker`, `/ui-designer` and the `@` skills grilling, impeccable, technical-writing, unslop.
-4. Create a fresh Local jail, select `/workspace`, disable This device and other unintended machines
-   in that project. Verify the same slash commands and skills. No CLI model aliases are implied.
+4. Select `/workspace` on a Local jail. Verify that This device is absent from Change folder. Verify the same slash commands and skills. No CLI model aliases are implied.
+5. For existing jails, use **Refresh jail**, check the read-only helper and approve the new launcher.
+   Ask `ffind` to locate a known project file and `ffgrep` to find text in it.
 
 ## Build without a switch
 
@@ -48,7 +75,12 @@ From the flake root, once the new files are known to Git:
 ```bash
 plugin=$(nix build --no-link --print-out-paths '.#nixosConfigurations.abhaile.config.home-manager.users.df.programs.pi-roam.plugins."df.jails"')
 pi-roam plugin check "$plugin"
-modules/den/aspects/apps/_roam-jails/test/browser.sh "$plugin"
+server=$(nix build --no-link --print-out-paths '.#nixosConfigurations.abhaile.config.home-manager.users.df.programs.pi-roam.package')
+fff=$(nix build --no-link --print-out-paths '.#nixosConfigurations.abhaile.config.home-manager.users.df.programs.pi-roam.plugins."df.fff"')
+pi-roam plugin check "$fff"
+modules/den/aspects/apps/_roam-fff/test/session.sh "$server" "$fff" "$plugin"
+node tests/pi-roam-machines.mjs "$server"
+PATH="$server/bin:$PATH" TEST_MACHINE_POLICY=1 modules/den/aspects/apps/_roam-jails/test/browser.sh "$plugin"
 ```
 
 The browser test needs Chromium and Node with Playwright resolvable. It uses a temporary Pi and no model.

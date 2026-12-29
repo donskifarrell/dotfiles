@@ -10,6 +10,12 @@ verification, not from this file. Names below are pre-rename (`sandvm`), kept as
 **omp and paseo were removed from the repo on 2026-09-08** (df moved to `pi` + `herdr`). Items 7 and 13 below, and much
 of TASKS.md/GOAL.md, describe them as if live — read those as history. Nothing still open depends on either.
 
+## Pi Roam
+
+| Priority | Item | Status | Acceptance / next action |
+| --- | --- | --- | --- |
+| P2 | Verify declarative plugins and shared roles on abhaile | Pending user switch | Follow [the checks](docs/pi-roam.md#after-a-switch). Confirm the five slash commands, four skills and fresh Local jail in a new session. Refresh an existing jail and verify `ffind` and `ffgrep` in `/workspace`. |
+
 ## Host security rollout
 
 | Priority | Item | Status | Acceptance / next action |

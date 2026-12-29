@@ -14,6 +14,7 @@
       gzip
       ;
   },
+  helpers ? [ ],
   profile ? null,
   piRoam ? null,
 }:
@@ -33,6 +34,7 @@ let
     }
   );
   runtime = {
+    helpers = map toString helpers;
     bwrap = "${pkgs.bubblewrap}/bin/bwrap";
     nixStore = "${pkgs.nix}/bin/nix-store";
   }
