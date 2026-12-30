@@ -14,6 +14,8 @@ of TASKS.md/GOAL.md, describe them as if live — read those as history. Nothing
 
 | Priority | Item | Status | Acceptance / next action |
 | --- | --- | --- | --- |
+| P1 | Validate the packaged Local jail | Pending | Run the [jail checks](modules/den/aspects/apps/_roam-jails/README.md#validation) with the pinned plugin. Test a real devenv shell and the abhaile toplevel. Verify host GC and interrupted build recovery before relying on persistent stores. |
+| P2 | Test jail egress on abhaile | Pending | Check the proxy against controlled LAN and tailnet peers. Compare direct and host public egress while eachtrach is selected. Keep named exit requests blocked without enforceable peer pinning. |
 | P2 | Migrate llama.cpp discovery | Pending user switch | [Remove the manual source before activation](docs/pi-roam.md#migrate-llamacpp-discovery). Check one loaded provider and a saved model override after restart. |
 | P2 | Verify declarative plugins and shared roles on abhaile | Pending user switch | Follow [the checks](docs/pi-roam.md#after-a-switch). Confirm the five slash commands, four skills and fresh Local jail in a new session. Refresh an existing jail and verify `ffind` and `ffgrep` in `/workspace`. |
 

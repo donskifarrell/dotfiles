@@ -17,9 +17,30 @@ export { jails };
 export const messages = jails.messages({
 	en: { title: "Local jail", inspect: "View jail configuration", denied: "This jail is not available here." },
 });
-export const Approval = obj({ root: str({ min: 1, max: 4096 }), digest: str({ min: 1, max: 256 }) });
+const request = { root: str({ min: 1, max: 4096 }), draft: str({ max: 65536 }), save: bool() };
+export const Approval = obj({ ...request, overwriteConfirmed: bool(), digest: str({ min: 1, max: 256 }) });
 export type Approval = Static<typeof Approval>;
-const Plan = obj({ root: str(), name: str(), summary: str(), digest: str(), hasJail: bool() });
+const Config = obj({
+	name: str(),
+	readOnly: bool(),
+	mounts: arr(obj({ source: str(), target: str(), readOnly: bool() })),
+	packages: arr(str()),
+	network: obj({ host: bool(), lan: bool(), tailscale: bool(), internet: str(), exitNode: str() }),
+	nix: obj({ enable: bool() }),
+	devenv: obj({ enable: bool() }),
+});
+export type Config = Static<typeof Config>;
+export const Plan = obj({
+	root: str(),
+	name: str(),
+	digest: str(),
+	hasJail: bool(),
+	hasDevenv: bool(),
+	config: Config,
+	generated: str(),
+	summary: str(),
+	sources: arr(str()),
+});
 export type Plan = Static<typeof Plan>;
 export const Jail = jails.thing("local", {
 	implements: Machine,
@@ -37,8 +58,7 @@ export const Design = jails.remote("design", {
 	admission: obj({}),
 	methods: {
 		browse: method(str({ max: 4096 }), obj({ root: str(), parent: str(), folders: arr(str()) })),
-		inspect: method(str({ min: 1, max: 4096 }), Plan),
-		addConfig: method(str({ min: 1, max: 4096 }), Plan),
+		inspect: method(obj(request), Plan),
 	},
 });
 export const Target = jails.remote("target", {
@@ -49,7 +69,6 @@ export const Target = jails.remote("target", {
 	methods: { launcher: method(undefined, str()) },
 });
 
-// Keep the initial machine contract and persisted documents compatible with v1.
 export const Refresh = jails.remote("refresh", {
 	version: 1,
 	params: { machine: MachineId },

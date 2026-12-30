@@ -1,29 +1,7 @@
 # Trusted host inputs. A project can select names, never host paths or Nix code.
 {
   pkgs,
-  tools ? {
-    inherit (pkgs)
-      git
-      python3
-      nodejs
-      ripgrep
-      jq
-      fd
-      go
-      gnutar
-      gzip
-      file
-      nix
-      nixfmt
-      statix
-      nil
-      prek
-      treefmt
-      chromium
-      playwright-test
-      playwright-mcp
-      ;
-  },
+  tools ? { },
   helpers ? [ ],
   profile ? null,
   piRoam ? null,
@@ -33,6 +11,7 @@ let
     tools
     // {
       inherit (pkgs)
+        nix
         bash
         coreutils
         findutils
@@ -44,6 +23,7 @@ let
     }
   );
   runtime = {
+    nixpkgs = "${pkgs.path}";
     helpers = map toString helpers;
     bwrap = "${pkgs.bubblewrap}/bin/bwrap";
     nixStore = "${pkgs.nix}/bin/nix-store";
@@ -60,9 +40,13 @@ let
       ]
       (builtins.readFile ./backend/roam-jail);
 in
-pkgs.writeTextFile {
-  name = "roam-jail";
-  destination = "/bin/roam-jail";
-  executable = true;
-  text = source;
-}
+pkgs.runCommand "roam-jail" { } ''
+  mkdir -p "$out/bin"
+  cp ${pkgs.writeText "roam-jail.py" source} "$out/bin/roam-jail"
+  chmod +x "$out/bin/roam-jail"
+  cp ${./backend/manifest.py} "$out/bin/manifest.py"
+  cp ${./backend/network.py} "$out/bin/network.py"
+  cp ${./backend/runtime.py} "$out/bin/runtime.py"
+  cp ${./backend/overlay.py} "$out/bin/overlay.py"
+  cp ${./backend/init_store.py} "$out/bin/init_store.py"
+''

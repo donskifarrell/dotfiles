@@ -1,7 +1,7 @@
 {
   "name": "df-jails",
-  "version": "0.1.0",
-  "description": "Local jails",
+  "version": "0.2.0",
+  "description": "Nix based Bubblewrap jail plugin for pi-roam projects",
   "keywords": [
     "pi-roam-plugin"
   ],

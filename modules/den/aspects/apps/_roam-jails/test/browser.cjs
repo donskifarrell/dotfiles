@@ -1,6 +1,6 @@
 // Run against a temporary server and isolated browser profile, without a model.
 const { chromium } = require("playwright");
-const { readFileSync, writeFileSync } = require("node:fs");
+const { existsSync, readFileSync, writeFileSync } = require("node:fs");
 const assert = require("node:assert/strict");
 (async () => {
 	const url = new URL(readFileSync(process.argv[2], "utf8").match(/http:\/\/127\.0\.0\.1:\d+\S*/)[0]);
@@ -11,33 +11,70 @@ const assert = require("node:assert/strict");
 		const click = async (name) => p.getByText(name, { exact: true }).last().click();
 		const newMenu = async () => {
 			await p.goto(url.origin + "/?app=pi.coding.app");
+			if (p.viewportSize().width < 600) await p.getByRole("button", { name: "Projects and sessions" }).click();
 			await p.getByRole("button", { name: "More to make" }).click();
+		};
+		const jail = async (path) => {
+			await newMenu();
+			await click("New thing…");
+			await click("Machines");
+			await click("Local jail");
+			await p.getByLabel("Project folder", { exact: true }).fill(path);
+		};
+		const make = p.getByRole("button", { name: "Make", exact: true });
+		const review = p.getByRole("button", { name: "Review permissions" });
+		const approval = p.getByRole("checkbox", { name: /^I approve these permissions/ });
+		const toggle = (name) => p.getByRole("checkbox", { name, exact: true });
+		const permissions = async () => {
+			await review.click();
+			await approval.waitFor();
+			assert.equal(await approval.isChecked(), false);
+			assert.ok(await make.isDisabled());
+		};
+		const layout = async (panel) => {
+			const { width } = p.viewportSize();
+			await p.setViewportSize({ width, height: 844 });
+			await panel.waitFor();
+			const overflow = await panel.evaluate(async (el) => {
+				await document.fonts.ready;
+				await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+				const rect = el.getBoundingClientRect();
+				return Math.max(-rect.left, rect.right - innerWidth, el.scrollWidth - el.clientWidth);
+			});
+			assert.ok(overflow <= 1, `Jail panel overflows by ${overflow}px at ${width}px`);
 		};
 		await p.goto(url.href);
 		await p.getByRole("banner").waitFor();
-		await newMenu();
-		await click("New thing…");
-		await click("Machines");
-		await click("Local jail");
-		await p.getByLabel("Project folder").fill(process.argv[3]);
+		await jail(process.argv[3]);
 		await click("Browse");
 		await p.getByText("↑ Parent folder").waitFor();
 		await click("Inspect folder");
-		await p
-			.getByText(/READ ONLY/)
-			.first()
-			.waitFor();
-		assert.ok(await p.getByRole("button", { name: "Make", exact: true }).isDisabled());
-		await p.getByRole("checkbox").check();
-		await click("Make");
+		await p.getByText("Loaded jail.nix").waitFor();
+		const config = process.argv[3] + "/jail.nix";
+		const original = readFileSync(config, "utf8");
+		const save = toggle("Save to jail.nix");
+		assert.equal(await save.isChecked(), false);
+		await save.check();
+		await permissions();
+		await approval.check();
+		await toggle("Confirm replacement of jail.nix").waitFor();
+		assert.ok(await make.isDisabled());
+		await click("Edit configuration");
+		await save.uncheck();
+		await permissions();
+		await p.getByText("Read-only · " + process.argv[3], { exact: true }).waitFor();
+		await approval.check();
+		await make.click();
 		await click("Refresh jail");
 		await p.getByText(/No changes detected/).waitFor();
 		await click("Cancel");
-		const config = process.argv[3] + "/jail.nix";
-		writeFileSync(config, readFileSync(config, "utf8").replace("readOnly = true", "readOnly = false"));
+		assert.equal(readFileSync(config, "utf8"), original);
+		writeFileSync(config, original.replace(/readOnly\s*=\s*true/, "readOnly = false"));
 		await click("Refresh jail");
 		await p.getByText(/Proposed configuration/).waitFor();
-		await p.getByText(/READ\/WRITE/).waitFor();
+		await p.getByText("Permission changes").waitFor();
+		await p.getByText("Was: Read-only · " + process.argv[3]).waitFor();
+		await p.getByText("Read/write · " + process.argv[3]).waitFor();
 		await click("Approve and refresh");
 		await p.getByText(/Jail refreshed/).waitFor();
 		await newMenu();
@@ -68,24 +105,82 @@ const assert = require("node:assert/strict");
 			await device.waitFor();
 			console.log("PASS: selected machine only, explicit Enable survives reload");
 		}
-		if (process.argv[4]) {
-			await newMenu();
-			await click("New thing…");
-			await click("Machines");
-			await click("Local jail");
-			await p.getByLabel("Project folder").fill(process.argv[4]);
-			await click("Inspect folder");
-			await p.getByText(/No jail\.nix found/).waitFor();
-			await p.getByRole("button", { name: "Add basic jail.nix" }).click();
-			await p.getByText(/jail\.nix \(overrides devenv\.nix\)/).waitFor();
-			assert.ok(await p.getByRole("button", { name: "Make", exact: true }).isDisabled());
-			await p.getByRole("checkbox").check();
-			await click("Make");
-			await click("Refresh jail");
-			await p.getByText(/No changes detected/).waitFor();
-			await click("Cancel");
-			console.log("PASS: add basic jail.nix, re-inspect, make");
-		}
+		const [, , , , plain, saved, documents] = process.argv;
+		await jail(plain);
+		await click("Inspect folder");
+		await p.getByText("No jail.nix found").waitFor();
+		assert.equal(await save.isChecked(), false);
+		const devenv = toggle("Enable devenv");
+		const nix = toggle("Enable Nix");
+		assert.equal(await devenv.isChecked(), false);
+		await devenv.check();
+		assert.ok(await nix.isChecked());
+		assert.ok(await nix.isDisabled());
+		await devenv.uncheck();
+		await nix.uncheck();
+		const internet = p.getByLabel("Internet", { exact: true });
+		assert.equal(await internet.inputValue(), "none");
+		await internet.selectOption("exit-node");
+		assert.ok(await review.isDisabled());
+		await p.getByLabel("Exit node", { exact: true }).fill("eachtrach");
+		assert.ok(await review.isEnabled());
+		await internet.selectOption("none");
+		await click("Add folder");
+		assert.ok(await review.isDisabled());
+		await p.getByLabel("Host folder", { exact: true }).fill(documents);
+		await click("Browse folders");
+		await p.getByText("No subfolders").waitFor();
+		await click("Attach folder");
+		assert.equal(await toggle("Allow writes to /mnt/documents").isChecked(), false);
+		await layout(p.locator("fieldset").filter({ has: review }));
+		await permissions();
+		await p.getByText("Read-only · " + documents, { exact: true }).waitFor();
+		await layout(p.locator("details").filter({ hasText: "Technical details" }).locator(".."));
+		await approval.check();
+		await click("Edit configuration");
+		await toggle("Allow workspace writes").check();
+		await permissions();
+		await p.getByText("Read/write · " + plain, { exact: true }).waitFor();
+		await approval.check();
+		await make.click();
+		await p.getByText("Configuration saved in Roam").waitFor();
+		assert.equal(existsSync(plain + "/jail.nix"), false);
+		await click("Refresh jail");
+		await p
+			.getByText("Read/write · " + plain, { exact: true })
+			.nth(1)
+			.waitFor();
+		await click("Cancel");
+		assert.equal(existsSync(plain + "/jail.nix"), false);
+		console.log("PASS: no-save form, approval reset, mounts and desktop layout");
+
+		await jail(saved);
+		await click("Inspect folder");
+		await p.getByText("No jail.nix found").waitFor();
+		assert.ok(await devenv.isDisabled());
+		await p.getByLabel("Additional packages").fill("git, ripgrep");
+		await save.check();
+		await permissions();
+		await p.getByText("Make will create jail.nix.").waitFor();
+		await click("Generated jail.nix");
+		const generated = await p.locator("details").filter({ hasText: "Generated jail.nix" }).locator("pre").innerText();
+		assert.match(generated, /"git"/);
+		assert.match(generated, /"ripgrep"/);
+		await approval.check();
+		assert.equal(existsSync(saved + "/jail.nix"), false);
+		await make.click();
+		await p.getByText("Configuration from jail.nix").waitFor();
+		assert.equal(readFileSync(saved + "/jail.nix", "utf8").trim(), generated.trim());
+		await click("Refresh jail");
+		await p.getByText("git, ripgrep", { exact: true }).nth(1).waitFor();
+		await click("Cancel");
+		console.log("PASS: create jail.nix on approval, re-inspect saved packages");
+		await p.setViewportSize({ width: 390, height: 844 });
+		await jail(plain);
+		await click("Inspect folder");
+		await layout(p.locator("fieldset").filter({ has: review }));
+		await permissions();
+		await layout(p.locator("details").filter({ hasText: "Technical details" }).locator(".."));
 		console.log("PASS: make, approval, refresh, jail connection, project picker");
 	} finally {
 		await browser.close();

@@ -6,7 +6,6 @@
     "git"
     "treefmt"
     "prek"
-    "nix"
     "nixfmt"
     "statix"
     "nil"
@@ -20,5 +19,6 @@
     "chrome-devtools-mcp"
   ];
   readOnly = false;
-  enableNix = true;
+  nix.enable = true;
+  network.internet = "host";
 }

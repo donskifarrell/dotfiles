@@ -19,30 +19,9 @@
       files = lib.mapAttrs' (
         name: source: lib.nameValuePair "pi/plugins/${name}" { inherit source; }
       ) cfg.plugins;
-      # Jail tools: default.nix catalogue plus herdr-core (nix-ai-tools)
-      # and chrome-devtools-mcp (this flake), which plain pkgs lacks.
+      # Trusted additions to the pinned nixpkgs set.
       jailTools = {
-        inherit (pkgs)
-          git
-          python3
-          nodejs
-          ripgrep
-          jq
-          fd
-          go
-          gnutar
-          gzip
-          file
-          nix
-          nixfmt
-          statix
-          nil
-          prek
-          treefmt
-          chromium
-          playwright-test
-          playwright-mcp
-          ;
+        devenv = inputs.devenv.packages.${pkgs.stdenv.hostPlatform.system}.devenv;
         herdr-core = inputs.nix-ai-tools.packages.${pkgs.stdenv.hostPlatform.system}.herdr-core;
         chrome-devtools-mcp = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.chrome-devtools-mcp;
       };

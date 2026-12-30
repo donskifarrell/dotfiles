@@ -14,7 +14,7 @@ if prompts.is_dir():
 # Keep CLI-specific routing, PATH assumptions, herdr and extension calls out of Roam.
 text = rules.read_text()
 shared = ['Safety and scope', 'How to work with me', 'Honesty over agreeableness',
-          'Long-running work', 'Stack', 'Skills', 'Work from a goal', 'Review',
+          'Long-running work', 'Stack', 'Skills', 'Work from a goal', 'Delegation models', 'Review',
           'Verification, style and docs', 'Copy and paste formatting',
           'Text the user sends to other people']
 parts = re.split(r'^## (.+)\n', text, flags=re.M)
@@ -24,7 +24,9 @@ result.append('''## Pi Roam roles
 
 Use only available skills, tools and models. Skip missing CLI-only skills, including
 ponytail and ponytail-review. Prefer ffgrep and fffind when offered as tools. Otherwise use rg for text and fd or find for paths. Use a matching tool for exact or exhaustive queries.
-CLI model aliases and local endpoints are not configured by these instructions.
+Check the available provider and model IDs before delegation. Set the model explicitly
+on each spawn. Check the model before you reuse a subagent. Apply the delegation
+model rules to named roles and ad hoc tasks. Never enable paid usage.
 Never switch machines or enable extra tools to implement a role. A role is a brief,
 not a permission grant. For a named delegation, pass its brief and the task to a
 Roam subagent on the same machine. Give read-only roles only read tools where possible.
@@ -44,6 +46,7 @@ description: {fields['description']}
 argument-hint: task and scope
 ---
 Delegate the following task to a Pi Roam subagent with the {name} brief from the global instructions.
+Select the model explicitly under the global delegation model rules.
 Keep the current machine and access restrictions. Report its findings and verification.
 
 $ARGUMENTS

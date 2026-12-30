@@ -3,9 +3,10 @@ import { execFile } from "node:child_process";
 import { readdir, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname } from "node:path";
-import { promisify } from "node:util";
+import { isDeepStrictEqual, promisify } from "node:util";
 import {
 	allow,
+	checkValue,
 	constant,
 	contribute,
 	defineFacet,
@@ -40,7 +41,7 @@ import {
 	machineStatus,
 	reconnectMachine,
 } from "@earendil-works/pi-roam/v1/server/environments";
-import { Design, Jail, jails, messages, type Plan, Refresh, Target } from "./contract.ts";
+import { type Approval, Design, Jail, jails, messages, Plan, Refresh, Target } from "./contract.ts";
 
 const RecordSchema = obj({ launcher: str(), summary: str() });
 const Records = jails.document("records", {
@@ -75,36 +76,23 @@ async function run(...args: string[]) {
 	});
 	return JSON.parse(stdout);
 }
-async function planFrom(root: string, command: "inspect" | "add"): Promise<Plan> {
-	if (!root.startsWith("/") || (await realpath(root)) !== root)
-		throw new Error("Select a canonical absolute path");
-	const p = await run(command, root);
-	if (
-		p.root !== root ||
-		![p.summary, p.name, p.digest].every((x) => typeof x === "string" && x.length) ||
-		typeof p.hasJail !== "boolean"
-	)
-		throw new Error("Invalid plan");
-	return { root, name: p.name, summary: p.summary, digest: p.digest, hasJail: p.hasJail };
+type Request = Omit<Approval, "digest" | "overwriteConfirmed">;
+async function inspect(store: Reference<typeof Store>, { root, draft, save }: Request, ctx: Context): Promise<Plan> {
+	await store.guard(root, ctx);
+	const plan = await run("inspect", root, draft, String(save));
+	const error = checkValue(Plan, plan);
+	if (error) throw new Error("Invalid plan: " + error);
+	if (plan.root !== root || !plan.digest || plan.sources.length !== plan.config.mounts.length)
+		throw new Error("Invalid project or mounts");
+	for (const source of plan.sources) await store.guard(source, ctx);
+	return plan;
 }
-async function inspect(root: string): Promise<Plan> {
-	return planFrom(root, "inspect");
-}
-async function addConfig(root: string): Promise<Plan> {
-	return planFrom(root, "add");
-}
-async function build(plan: Plan) {
-	const { launcher } = await run("build", plan.root, plan.digest);
+async function build(plan: Plan, { draft, save }: Request, file: boolean, overwriteConfirmed = false) {
+	if (save && plan.hasJail && !overwriteConfirmed) throw new Error("Confirm replacement of jail.nix");
+	const flags = save && plan.hasJail ? ["--replace"] : [];
+	const { launcher } = await run("build", plan.root, plan.digest, draft, String(save), ...flags);
 	if (typeof launcher !== "string" || !launcher.startsWith("/")) throw new Error("Invalid launcher");
-	return { launcher, summary: ["Approval: " + plan.digest, "Root: " + plan.root, plan.summary].join("\n") };
-}
-// v1 saved only the display summary. Its mount line uses a restricted ASCII path.
-function savedRoot(summary: string) {
-	const root =
-		/^Root: (\/[^\n]+)$/m.exec(summary)?.[1] ??
-		/^(\/[^\n]+) \(including nested mounts\) -> \/workspace: (?:READ ONLY|READ\/WRITE)$/m.exec(summary)?.[1];
-	if (!root) throw new Error("No saved project directory");
-	return root;
+	return { launcher, summary: JSON.stringify({ plan, file }) };
 }
 export default defineFacet((host) => {
 	host.serve(Store, (_, self) => {
@@ -113,6 +101,8 @@ export default defineFacet((host) => {
 		return {
 			records,
 			guard: async (root) => {
+				if (!root.startsWith("/") || root === "/" || (await realpath(root)) !== root)
+					throw new Error("Select a canonical absolute directory");
 				const { dataDir, stateDir } = runtime.value;
 				for (const dir of [dataDir, stateDir]) {
 					const path = await realpath(dir);
@@ -142,14 +132,7 @@ export default defineFacet((host) => {
 	host.serve(
 		Design,
 		() => ({
-			inspect: async (root, ctx) => {
-				await (await ctx.get(Store, {})).guard(root, ctx);
-				return inspect(root);
-			},
-			addConfig: async (root, ctx) => {
-				await (await ctx.get(Store, {})).guard(root, ctx);
-				return addConfig(root);
-			},
+			inspect: async (request, ctx) => inspect(await ctx.get(Store, {}), request, ctx),
 			browse: async (path) => {
 				const root = await realpath(path || homedir());
 				const folders = (await readdir(root, { withFileTypes: true }))
@@ -168,17 +151,23 @@ export default defineFacet((host) => {
 			async function current(ctx: Context) {
 				const row = await store.records.get(machine, ctx);
 				if (!row?.launcher) throw new Error("Unknown jail");
-				const root = savedRoot(row.summary);
-				await store.guard(root, ctx);
-				return { plan: await inspect(root), previous: row.launcher };
+				const { plan: saved, file } = JSON.parse(row.summary);
+				if (typeof file !== "boolean" || checkValue(Plan, saved)) throw new Error("Invalid saved configuration");
+				const request = { root: saved.root, draft: file ? "" : JSON.stringify(saved.config), save: false };
+				const plan = await inspect(store, request, ctx);
+				if (file && !plan.hasJail) throw new Error("Missing jail.nix; restore the file before refreshing");
+				return { plan, previous: row.launcher, request, file };
 			}
 			return {
-				preview: current,
+				preview: async (ctx) => {
+					const { plan, previous } = await current(ctx);
+					return { plan, previous };
+				},
 				apply: async ({ previous, digest }, ctx) => {
 					const next = await current(ctx);
 					if (next.previous !== previous || next.plan.digest !== digest)
 						throw new Error("Jail or configuration changed; review again");
-					const value = await build(next.plan);
+					const value = await build(next.plan, next.request, next.file);
 					// Verify a fresh daemon before dropping the current connection.
 					const probe = new Connection({ command: [value.launcher] });
 					try {
@@ -224,11 +213,16 @@ export default defineFacet((host) => {
 				callerKey: callerKey({ kind: "person", person: by.person, name: "" }),
 			});
 			if (!owner.owner.value) throw new Error("Only an owner can approve a jail");
-			await (await ctx.get(Store, {})).guard(input.root, ctx);
-			const plan = await inspect(input.root);
+			const store = await ctx.get(Store, {});
+			const plan = await inspect(store, input, ctx);
 			if (plan.digest !== input.digest) throw new Error("Project changed; inspect it again");
-			const value = await build(plan);
-			await (await ctx.get(Store, {})).save({ machine: thing, value, previous: "" }, ctx);
+			let file = input.save || (plan.hasJail && !input.draft);
+			if (!file && plan.hasJail) {
+				const disk = await inspect(store, { root: input.root, draft: "", save: false }, ctx);
+				file = disk.hasJail && isDeepStrictEqual(disk.config, plan.config);
+			}
+			const value = await build(plan, input, file, input.overwriteConfirmed);
+			await store.save({ machine: thing, value, previous: "" }, ctx);
 		},
 		deleted: async (machine, ctx) => {
 			await machineGone(machine, ctx);

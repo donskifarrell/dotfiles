@@ -1,67 +1,34 @@
 #!/usr/bin/env -S python3 -I
-"""Compile reviewed, data-only project manifests into frozen Bubblewrap launches."""
+"""Compile an owner-approved literal manifest into a Bubblewrap launcher."""
+import fcntl
 import hashlib
-from inspect import getsource
 import json
 import os
 from pathlib import Path
 import platform
 import pwd
 import re
-import stat
 import subprocess
 import sys
 import tempfile
 
-# This block is copied literally into the launcher. No project imports, PATH
-# lookup, configuration reads, or Nix calls at launch.
-
-def directory(path):
-    flags = os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW
-    fd = os.open('/', flags)
-    for component in path.split('/')[1:]:
-        child = os.open(component, flags, dir_fd=fd)
-        os.close(fd)
-        fd = child
-    s = os.fstat(fd)
-    return fd, [s.st_dev, s.st_ino]
-
-def launch(p):
-    import re
-    args = sys.argv[1:] or ["serve", "--token", os.urandom(16).hex()]
-    if len(args)!=3 or args[:2]!=["serve","--token"] or not re.fullmatch("[0-9a-f]{32}",args[2]):
-        sys.exit("invalid pi-env invocation")
-    fd, identity = directory(p['root'])
-    if identity != p['identity'] or os.getuid() != p['uid']:
-        sys.exit('project or owner changed: review again')
-    os.set_inheritable(fd, True)
-    os.chdir('/')
-    os.umask(0o077)
-    argv = [str(fd) if x is None else x for x in p['argv']]
-    os.execve(argv[0], argv + args, {})
-
-RUNTIME = 'import os, sys\n' + getsource(directory) + getsource(launch)
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from manifest import read_manifest
+from runtime import directory
 
 BASE = {'bash':'bash', 'coreutils':'env', 'findutils':'find', 'gnused':'sed',
         'gnugrep':'grep', 'gawk':'awk', 'diffutils':'diff'}
-EXTRA = {'python3':'python3', 'git':'git', 'ripgrep':'rg', 'nodejs':'node',
-         'jq':'jq', 'fd':'fd', 'go':'go', 'gzip':'gzip', 'gnutar':'tar',
-         'file':'file', 'nix':'nix', 'nixfmt':'nixfmt', 'statix':'statix',
-         'nil':'nil', 'prek':'prek', 'treefmt':'treefmt', 'chromium':'chromium',
-         'playwright-test':'playwright-test', 'playwright-mcp':'playwright-mcp',
-         'herdr-core':'herdr-core', 'chrome-devtools-mcp':'chrome-devtools-mcp'}
-# Default for `add`: pi-dotfiles packages plus the common Pi CLI jail
-# packages, plus the retained python3/ripgrep/git base.
-DEFAULT_PACKAGES = ['python3', 'ripgrep', 'git', 'treefmt', 'prek', 'nix',
-                    'nixfmt', 'statix', 'nil', 'nodejs', 'file', 'fd',
-                    'herdr-core', 'chromium', 'playwright-test', 'playwright-mcp',
-                    'chrome-devtools-mcp']
-CATALOG = {}  # substituted by default.nix
+CATALOG = {}
 RUNTIME_PATHS = {}
-if CATALOG:
-    EXTRA = {k:k for k in CATALOG if k not in BASE}
 SYSTEM = Path('/run/current-system/sw/bin')
+HOME = Path(pwd.getpwuid(os.getuid()).pw_dir)
 USER = Path('/etc/profiles/per-user') / pwd.getpwuid(os.getuid()).pw_name / 'bin'
+STATE = Path.home() / '.roam-jails'
+NIX_STORE = RUNTIME_PATHS.get('nixStore', str(SYSTEM / 'nix-store'))
+NIXPKGS = RUNTIME_PATHS.get('nixpkgs') or os.environ.get('ROAM_JAIL_NIXPKGS')
+
+
 def require(ok, message):
     if not ok:
         raise ValueError(message)
@@ -81,102 +48,52 @@ def store(path):
     return '/'.join(path.split('/')[:4])
 
 
-def devenv(data):
-    # A tiny whitelist of common module shapes. Match the entire input; never
-    # try to guess the meaning of arbitrary Nix or run an enterShell hook.
-    source = re.sub(r'#[^\n]*', '', data.decode('ascii')).strip()
-    m = re.fullmatch(
-        r'\{\s*(?:[a-zA-Z]+\s*,\s*)*pkgs\s*(?:,\s*[a-zA-Z]+\s*)*(?:,\s*\.\.\.\s*)?\}\s*:\s*'
-        r'\{\s*packages\s*=\s*(with\s+pkgs\s*;\s*)?\[([^\]]*)\]\s*;\s*\}', source)
-    require(m, 'unsupported devenv.nix; add a separate literal jail.nix to override it')
-    packages = []
-    for token in m[2].split():
-        require(m[1] or token.startswith('pkgs.'), 'use pkgs.name in devenv.nix')
-        k = token.removeprefix('pkgs.')
-        require(k in EXTRA and k not in packages, 'unsupported or repeated package: ' + k)
-        packages.append(k)
-    return {'packages': packages}, 'devenv.nix (package names only, host versions) SHA256 ' + hashlib.sha256(data).hexdigest()
+def overlaps(a, b):
+    return a == b or a in b.parents or b in a.parents
 
 
-def config(fd):
-    # Tiny grammar, not a Nix evaluator. Reject even valid Nix outside it.
-    for filename in ('jail.nix', 'devenv.nix'):
-        try:
-            f = os.open(filename, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
-            break
-        except FileNotFoundError:
-            continue
-    else:
-        return {}, 'No jail.nix or devenv.nix: basic defaults', False
-    with os.fdopen(f, 'rb') as src:
-        require(stat.S_ISREG(os.fstat(f).st_mode), 'expected regular ' + filename)
-        data = src.read(8193)
-    require(len(data) <= 8192, filename + ' too large')
-    if filename == 'devenv.nix':
-        attrs, source = devenv(data)
-        return attrs, source, False
-    tokens = re.findall(r'#[^\n]*|"[ A-Za-z0-9._+-]+"|[A-Za-z0-9]+|\S', data.decode('ascii'))
-    tokens = iter(t for t in tokens if not t.startswith('#'))
-    def take():
-        return next(tokens, '')
-    def string(t):
-        require(t.startswith('"'), 'expected simple quoted string')
-        return t[1:-1]
-    require(take() == '{', 'expected a literal jail.nix attribute set')
-    attrs = {}
-    while (key := take()) != '}':
-        require(key in ('name','packages','readOnly','enableNix') and key not in attrs and take() == '=',
-                'unknown, duplicate or invalid jail.nix field; see backend/README.md')
-        if key == 'packages':
-            require(take() == '[', 'expected list')
-            packages = []
-            while (t := take()) != ']':
-                pkg = string(t)
-                require(pkg in EXTRA and pkg not in packages, 'unsupported or repeated package: ' + pkg)
-                packages.append(pkg)
-            attrs[key] = packages
-        elif key == 'name':
-            attrs[key] = string(take()).strip()
-            require(1 <= len(attrs[key]) <= 64, 'invalid name')
-        else:
-            value = take()
-            require(value in ('true','false'), 'expected boolean')
-            attrs[key] = value == 'true'
-        require(take() == ';', 'expected semicolon')
-    require(not take(), 'trailing input')
-    return attrs, 'jail.nix (overrides devenv.nix) SHA256 ' + hashlib.sha256(data).hexdigest(), True
-
-
-def check_root(root, state):
-    require(root.startswith('/') and re.fullmatch(r'/[A-Za-z0-9_./+ -]+', root)
-            and all(c not in ('', '.', '..') for c in root.split('/')[1:]),
+def canonical(name):
+    require(re.fullmatch(r'/[A-Za-z0-9_./+ -]+', name)
+            and all(c not in ('', '.', '..') for c in name.split('/')[1:]),
             'use a canonical absolute directory with simple ASCII components')
-    path = Path(root)
-    require(state not in path.parents and path not in state.parents and path != state
-            and path not in Path(__file__).resolve().parents and path != Path.home(),
-            'overlaps home, launcher state or backend')
-    home = Path(pwd.getpwuid(os.getuid()).pw_dir)
-    require(path != home, 'select a project, not the home directory')
-    for sensitive in ('.ssh', '.gnupg', '.roam-jails', '.local/share/keyrings',
-                      '.config/sops', '.config/pi', '.local/share/pi/pis', '.local/state/pi'):
-        target = home / sensitive
-        require(path != target and target not in path.parents and path not in target.parents,
-                'refusing sensitive host directory')
-    return path
+    return Path(name)
 
-def inspect(root, state):
-    path = check_root(root, state)
-    fd, identity = directory(root)
-    try:
-        require(os.fstat(fd).st_uid == os.getuid(), 'select a project you own')
-        cfg, source, has_jail = config(fd)
-    finally:
-        os.close(fd)
-    packages = BASE | {k: EXTRA[k] for k in cfg.get('packages', [])}
-    enable_nix = cfg.get('enableNix', False)
-    if enable_nix and 'nix' not in packages:
-        packages['nix'] = 'nix'
-    roots = {k: store(CATALOG[k] if k in CATALOG else installed(v)) for k,v in packages.items()}
+
+def check_source(source):
+    path = canonical(source)
+    require(not overlaps(path, STATE) and path not in HERE.parents and path != HERE
+            and path not in (HOME, Path.home()), 'overlaps home, launcher state or backend')
+    for sensitive in ('.ssh', '.gnupg', '.roam-jails', '.local/share/keyrings', '.config/sops',
+                      '.password-store', '.mozilla', '.thunderbird', '.config/chromium',
+                      '.config/pi', '.local/share/pi', '.local/state/pi', '.pi', '.aws', '.kube'):
+        require(not overlaps(path, HOME / sensitive), 'refusing sensitive host directory')
+    require(path.parts[1] not in ('nix','proc','sys','dev','run','etc','boot','root','var','usr'),
+            'refusing system directory')
+    fd, identity = directory(source)
+    require(os.fstat(fd).st_uid == os.getuid(), 'select a directory you own')
+    return fd, identity
+
+
+def inspect(root, draft, save):
+    fd, identity = check_source(root)
+    cfg, generated, has_jail, has_devenv, disk = read_manifest(fd, root, draft, save)
+    mounts = [[root, '/workspace', cfg['readOnly'], identity]]
+    for item in cfg['mounts']:
+        source = os.path.expanduser(item['source'])
+        target = canonical(item['target'])
+        require(target.parts[1] not in ('workspace','proc','sys','dev','etc','home','bin','usr','lib',
+                'lib64','nix','tmp','run','var','sbin','root','.oldroot'), 'reserved jail mount target')
+        for src, dst, _, _ in mounts:
+            require(not overlaps(target, Path(dst)), 'overlapping mount targets')
+            require(not overlaps(Path(source), Path(src)), 'overlapping host directories')
+        extra, inode = check_source(source)
+        os.close(extra)
+        mounts.append([source, str(target), item['readOnly'], inode])
+    network = cfg['network']
+    enabled = network['internet'] != 'none' or any(network[k] for k in ('host','lan','tailscale'))
+    if enabled:
+        from network import validate_network
+        validate_network(network)
     arch = {'x86_64':'x64','aarch64':'arm64'}[platform.machine()]
     daemon = Path(RUNTIME_PATHS.get('piRoam') or installed('pi-roam')).resolve(strict=True).parents[1] / 'pi-env' / ('pi-env-linux-' + arch) / 'pi-env'
     daemon = str(daemon.resolve(strict=True))
@@ -184,138 +101,177 @@ def inspect(root, state):
     store(bwrap)
     interpreter = str(Path(sys.executable).resolve(strict=True))
     store(interpreter)
-    helpers = RUNTIME_PATHS.get('helpers', [])
-    closure = subprocess.check_output([RUNTIME_PATHS.get('nixStore', str(SYSTEM / 'nix-store')), '-qR', store(daemon), *roots.values(), *helpers],
-                                      text=True, cwd='/').splitlines()
-    require(closure and all(re.fullmatch('/nix/store/[a-z0-9]{32}-[a-zA-Z0-9+._?=-]+', p)
-                            for p in closure), 'invalid closure')
-    readonly = cfg.get('readOnly', True)
+    tools = dict.fromkeys([*BASE, *cfg['packages']])
+    for name in ('nix', 'devenv'):
+        if cfg[name]['enable']:
+            tools[name] = None
+    for name in tools:
+        if name in CATALOG:
+            tools[name] = store(CATALOG[name])
+        elif not NIXPKGS:
+            tools[name] = store(installed(BASE.get(name, {'ripgrep':'rg'}.get(name, name))))
+    pending = resolve(tools)
+    plan = dict(pending=pending, root=root, uid=os.getuid(), mounts=mounts, tools=tools, daemon=daemon, bwrap=bwrap,
+                interpreter=interpreter, paths=RUNTIME_PATHS, nixpkgs=NIXPKGS,
+                network=network if enabled else None, state=str(STATE), store=None)
+    if cfg['nix']['enable']:
+        key = hashlib.sha256(json.dumps([root, identity[:4]]).encode()).hexdigest()[:32]
+        plan['store'] = str(STATE / key)
+    summary = '\n'.join([f'Runtime: {daemon}', f'Package source: {NIXPKGS or "installed profiles"}',
+                         *(f'{name}: {path}' for name, path in tools.items()),
+                         *('Read-only helper: ' + p for p in RUNTIME_PATHS.get('helpers', [])),
+                         'Project sockets and nested mounts remain accessible. No host daemon socket.'])
+    code = [hashlib.sha256((HERE / file).read_bytes()).hexdigest() for file in
+            ('roam-jail','manifest.py','runtime.py','overlay.py','init_store.py','network.py')]
+    digest = hashlib.sha256(json.dumps([plan, cfg, save, disk, code], sort_keys=True).encode()).hexdigest()
+    return dict(root=root, name=cfg['name'], digest=digest, hasJail=has_jail, hasDevenv=has_devenv,
+                config=cfg, generated=generated, summary=summary, sources=[m[0] for m in mounts[1:]]), plan, fd, disk
+
+
+def resolve(tools):
+    missing = [k for k, v in tools.items() if not v]
+    if not missing:
+        return []
+    require(re.fullmatch(r'/nix/store/[a-z0-9]{32}-[a-zA-Z0-9+._?=-]+', NIXPKGS), 'invalid nixpkgs pin')
+    # Only a trusted store path enters the expression. Attribute components are JSON data.
+    expr = ('let pkgs = import ' + NIXPKGS + ' { config = {}; overlays = []; }; '
+            "packages = map (parts: builtins.foldl' (set: key: builtins.getAttr key set) pkgs parts) "
+            '(builtins.fromJSON ' + json.dumps(json.dumps([k.split('.') for k in missing])) + '); in ')
+    query = expr + 'map (p: assert pkgs.lib.isDerivation p; p.outPath) packages'
+    flags = ['--option', 'allow-import-from-derivation', 'false']
+    paths = json.loads(subprocess.check_output([str(Path(NIX_STORE).with_name('nix-instantiate')),
+        '--eval', '--strict', '--json', '--readonly-mode', *flags, '--expr', query], cwd='/'))
+    require(len(paths) == len(missing) and all(re.fullmatch('/nix/store/[a-z0-9]{32}-[a-zA-Z0-9+._?=-]+', p)
+            for p in paths), 'expected one output path per requested package')
+    tools.update(zip(missing, paths))
+    return [str(Path(NIX_STORE).with_name('nix-build')), '--no-out-link', *flags, '--expr', expr + 'packages']
+
+
+def private(path):
+    path.mkdir(mode=0o700, exist_ok=True)
+    fd, _ = directory(str(path))
+    st = os.fstat(fd)
+    os.close(fd)
+    require(st.st_uid == os.getuid() and st.st_mode & 0o077 == 0, 'need private launcher directory')
+
+
+def prepare_store(base, argv):
+    private(base)
+    for name in ('upper','work','merged','var'):
+        private(base / name)
+    with tempfile.NamedTemporaryFile(dir=base, delete=False) as data:
+        try:
+            subprocess.run([NIX_STORE, '--dump-db'], stdout=data, check=True, cwd='/')
+            os.replace(data.name, base / 'registration')
+        finally:
+            Path(data.name).unlink(missing_ok=True)
+    (base / 'nix.conf').write_text('experimental-features = nix-command flakes\nsandbox = false\nbuild-users-group =\n')
+    (base / 'passwd').write_text(f'agent:x:{os.getuid()}:{os.getgid()}:agent:/home/agent:/bin/bash\n')
+    argv.extend(['--bind', str(base / 'merged'), '/nix/store', '--bind', str(base / 'var'), '/nix/var',
+                 '--ro-bind', str(base / 'registration'), '/run/registration',
+                 '--ro-bind', str(base / 'nix.conf'), '/etc/nix/nix.conf',
+                 '--ro-bind', str(base / 'passwd'), '/etc/passwd',
+                 '--ro-bind', str(HERE / 'init_store.py'), '/run/init_store.py'])
+
+
+def compile_plan(plan, cfg):
+    roots = plan['tools']
+    if not plan['store'] and plan['pending'] and any(not Path(p).exists() for p in roots.values()):
+        paths = subprocess.check_output(plan['pending'], cwd='/', text=True).splitlines()
+        require(set(paths) <= set(roots.values()) and all(Path(p).exists() for p in roots.values()),
+                'resolved package changed after approval')
+    pending = plan.pop('pending')
     shell = roots['bash'] + '/bin/bash'
-    env = dict(PATH=':'.join(p+'/bin' for p in roots.values()), HOME='/home/agent',
-               SHELL=shell, USER='agent', LOGNAME='agent', LANG='C.UTF-8', TERM='xterm-256color')
-    if enable_nix:
-        env['NIX_REMOTE'] = ''
-        env['NIX_STORE_DIR'] = '/nix/store'
-    argv = [bwrap, '--unshare-all', '--unshare-user', '--disable-userns', '--die-with-parent',
+    env = dict(PATH=':'.join(p+'/bin' for p in roots.values()), HOME='/home/agent', SHELL=shell,
+               USER='agent', LOGNAME='agent', LANG='C.UTF-8', TERM='xterm-256color')
+    argv = [plan['bwrap'], '--unshare-all', '--unshare-user', '--disable-userns', '--die-with-parent',
             '--new-session', '--cap-drop', 'ALL', '--hostname', 'jail', '--proc', '/proc',
             '--dev', '/dev', '--tmpfs', '/tmp', '--tmpfs', env['HOME'], '--dir', '/etc']
+    command = [plan['daemon']]
     profile = RUNTIME_PATHS.get('profile')
     if profile:
         for folder in ('prompts', 'skills'):
             argv.extend(['--ro-bind', profile+'/'+folder, env['HOME']+'/.config/pi/'+folder])
-    if enable_nix:
-        # Private writable store, per project. Bound before the closure so
-        # read-only closure entries overlay individual store paths. No host
-        # daemon or host store is accessible.
-        store_id = hashlib.sha256(str(path).encode()).hexdigest()[:16]
-        nix_store = str(state / ('nix-store-' + store_id))
-        nix_var = str(state / ('nix-var-' + store_id))
-        nix_conf = str(state / ('nix.conf-' + store_id))
-        argv.extend(['--dir', '/nix', '--bind', nix_var, '/nix/var',
-                     '--bind', nix_store, '/nix/store',
-                     '--dir', '/etc/nix', '--ro-bind', nix_conf, '/etc/nix/nix.conf'])
-    for p in sorted(set(closure)):
-        argv.extend(['--ro-bind', p, p])
+    if plan['network'] or plan['store']:
+        argv.extend(['--ro-bind', '/etc/ssl/certs/ca-certificates.crt', '/etc/ssl/certs/ca-certificates.crt'])
+        env['SSL_CERT_FILE'] = env['NIX_SSL_CERT_FILE'] = '/etc/ssl/certs/ca-certificates.crt'
+    if plan['store']:
+        prepare_store(Path(plan['store']), argv)
+        env['NIX_REMOTE'] = 'local'
+        if cfg['devenv']['enable']:
+            # Keep hook output away from the daemon protocol.
+            command = [shell, '-c', 'exec 3>&1; exec devenv shell -- bash -c \'exec "$@" >&3 3>&-\' _ "$@" >&2', '_', *command]
+        command = [plan['interpreter'], '-I', '/run/init_store.py', json.dumps([pending, list(roots.values())]), *command]
+    else:
+        inputs = [store(plan['daemon']), *roots.values(), *RUNTIME_PATHS.get('helpers', [])]
+        if plan['network']:
+            inputs.append(store(plan['interpreter']))
+        closure = subprocess.check_output([NIX_STORE, '-qR', *inputs], text=True, cwd='/').splitlines()
+        require(closure and all(re.fullmatch('/nix/store/[a-z0-9]{32}-[a-zA-Z0-9+._?=-]+', p)
+                                for p in closure), 'invalid closure')
+        for p in sorted(set(closure)):
+            argv.extend(['--ro-bind', p, p])
     for k,v in env.items():
         argv.extend(['--setenv', k, v])
     argv.extend(['--symlink', shell, '/bin/sh', '--symlink', shell, '/bin/bash',
-                 '--symlink', roots['coreutils']+'/bin/env', '/usr/bin/env',
-                 '--ro-bind-fd' if readonly else '--bind-fd', None, '/workspace',
-                 '--chdir', '/workspace', '--', daemon])
-    summary = '\n'.join([
-        *(['Shared read-only Roam prompts and skills: ' + profile] if profile else []),
-        source + '; no shell hooks or imports',
-        f'{root} (including nested mounts) -> /workspace: ' + ('READ ONLY' if readonly else 'READ/WRITE'),
-        *([f'Private writable Nix store: /nix/store -> {nix_store} (single-user mode, NIX_REMOTE="", sandbox=false); host store and daemon not accessible.'] if enable_nix else []),
-        'Isolated network (loopback only); no host home, Nix daemon or forwarded sockets.',
-        'Project sockets remain accessible. Private /proc, minimal /dev, fresh /tmp and /home/agent per connection.',
-        'Native host resources, no added quotas. Read-only Nix packages + dependencies:',
-        *('Read-only helper: ' + p for p in helpers),
-        *(k + ': ' + v for k,v in roots.items()), 'Daemon: ' + daemon,
-        f'Full read-only closure ({len(closure)} paths):', *sorted(closure)])
-    plan = dict(root=root, identity=identity, uid=os.getuid(), argv=argv)
-    content = f'#!{interpreter} -I\n' + RUNTIME + 'launch(' + repr(plan) + ')\n'
-    digest = hashlib.sha256((summary+'\0'+content).encode()).hexdigest()
-    return dict(root=root, name=cfg.get('name',path.name), summary=summary, digest=digest,
-                hasJail=has_jail, enableNix=enable_nix), content, closure
+                 '--symlink', roots['coreutils']+'/bin/env', '/usr/bin/env'])
+    plan.update(argv=argv, command=command)
+    return (f'#!{plan["interpreter"]} -I\nimport sys\nsys.path.insert(0, {str(HERE)!r})\n'
+            f'from runtime import launch\nlaunch({plan!r})\n')
 
 
-def add(root, state):
-    # Write a basic jail.nix only when none exists. A devenv.nix is left in
-    # place, but jail.nix takes precedence over it. Re-inspect afterwards so
-    # the caller reviews the new digest before building.
-    path = check_root(root, state)
-    name = path.name
-    require(1 <= len(name) <= 64 and re.fullmatch(r'[ A-Za-z0-9._+-]+', name),
-            'project name cannot be used in a basic jail.nix')
-    content = ('{\n  name = "' + name + '";\n'
-               '  packages = [ ' + ' '.join('"' + p + '"' for p in DEFAULT_PACKAGES) + ' ];\n'
-               '  readOnly = true;\n}\n')
-    fd, _identity = directory(root)
+def save_file(fd, result):
+    tmp = '.jail-' + os.urandom(16).hex()
+    f = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=fd)
     try:
-        require(os.fstat(fd).st_uid == os.getuid(), 'select a project you own')
-        try:
-            new_fd = os.open('jail.nix', os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NONBLOCK,
-                             0o644, dir_fd=fd)
-        except FileExistsError:
-            raise ValueError('jail.nix already exists')
-        with os.fdopen(new_fd, 'w', encoding='ascii') as out:
-            out.write(content)
+        with os.fdopen(f, 'w', encoding='ascii') as out:
+            out.write(result['generated'])
             out.flush()
             os.fsync(out.fileno())
+        if result['hasJail']:
+            os.replace(tmp, 'jail.nix', src_dir_fd=fd, dst_dir_fd=fd)
+        else:
+            os.link(tmp, 'jail.nix', src_dir_fd=fd, dst_dir_fd=fd, follow_symlinks=False)
     finally:
-        os.close(fd)
-    return inspect(root, state)[0]
+        try:
+            os.unlink(tmp, dir_fd=fd)
+        except FileNotFoundError:
+            pass
 
 
 def main(args):
-    require((len(args)==2 and args[0] in ('inspect', 'add')) or (len(args)==3 and args[0]=='build'),
-            'usage: roam-jail inspect ABS_DIR | add ABS_DIR | build ABS_DIR DIGEST')
-    state = Path.home() / '.roam-jails'
-    if args[0] == 'add':
-        return add(args[1], state)
-    result, content, closure = inspect(args[1], state)
-    if args[0]=='inspect':
+    require(args and args[0] in ('inspect','build'), 'expected inspect or build')
+    building = args[0] == 'build'
+    replace = building and args[-1] == '--replace'
+    if replace:
+        args.pop()
+    n = 3 if building else 2
+    require(len(args) in (n, n+2), 'expected ABS_DIR [DIGEST] [DRAFT SAVE]')
+    draft, flag = args[n:] or ('','false')
+    require(flag in ('true','false'), 'expected boolean save flag')
+    save = flag == 'true'
+    result, plan, fd, disk = inspect(args[1], draft, save)
+    if not building:
         return result
-    require(args[2]==result['digest'], 'configuration or project changed; inspect again')
-    state.mkdir(mode=0o700, exist_ok=True)
-    if result.get('enableNix'):
-        # Same per-project ids as inspect(): create the private store, db
-        # and generated nix.conf the launcher binds.
-        store_id = hashlib.sha256(args[1].encode()).hexdigest()[:16]
-        nix_store_dir = state / ('nix-store-' + store_id)
-        nix_var_dir = state / ('nix-var-' + store_id)
-        for sub in ('nix-store-' + store_id, 'nix-var-' + store_id):
-            d = state / sub
-            d.mkdir(mode=0o700, exist_ok=True)
-            os.chmod(d, 0o700)
-        conf = state / ('nix.conf-' + store_id)
-        conf.write_text('experimental-features = nix-command flakes\nsandbox = false\n')
-        os.chmod(conf, 0o444)
-        # Seed the private db with the closure, like register-nix-paths in
-        # microvm-guest.nix: generate closure-info from the host store
-        # (read-only), then load it into the private var db so Nix treats
-        # the read-only bound paths as valid and reuses them.
-        nix_store_bin = RUNTIME_PATHS.get('nixStore') or str(SYSTEM / 'nix-store')
-        info = subprocess.check_output([nix_store_bin, '--query', '--closure-info', *closure], text=True)
-        db_file = state / ('nix-db-' + store_id)
-        db_file.write_text(info)
-        os.chmod(db_file, 0o444)
-        seed_env = dict(os.environ, NIX_STORE_DIR=str(nix_store_dir),
-                        NIX_VAR=str(nix_var_dir), NIX_STATE_DIR=str(nix_var_dir / 'nix'))
-        with db_file.open() as src:
-            subprocess.check_output([nix_store_bin, '--load-db'], stdin=src, env=seed_env)
-        require((nix_var_dir / 'nix' / 'db' / 'db.sqlite').is_file(),
-                'failed to seed private Nix db')
-    fd, _ = directory(str(state))
-    st = os.fstat(fd)
-    require(st.st_uid==os.getuid() and st.st_mode & 0o077 == 0, 'need private launcher directory')
-    os.close(fd)
-    with tempfile.NamedTemporaryFile(dir=state, prefix='launch-', mode='w', delete=False) as out:
-        out.write(content)
-        out.flush()
-        os.fchmod(out.fileno(),0o500)
+    require(args[2] == result['digest'], 'configuration or project changed; inspect again')
+    require(replace == (save and result['hasJail']), 'confirm replacement of jail.nix')
+    private(STATE)
+    content = compile_plan(plan, result['config'])
+    with open(STATE / 'save.lock', 'a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        require(read_manifest(fd, args[1], draft, save)[-1] == disk, 'project changed during build')
+        for source, _, _, expected in plan['mounts']:
+            checked, identity = check_source(source)
+            os.close(checked)
+            require(identity == expected, 'mount changed during build')
+        if save:
+            save_file(fd, result)
+        with tempfile.NamedTemporaryFile(dir=STATE, prefix='launch-', mode='w', delete=False) as out:
+            out.write(content)
+            out.flush()
+            os.fchmod(out.fileno(),0o500)
     return {'launcher':out.name}
+
 
 if __name__ == '__main__':
     try:

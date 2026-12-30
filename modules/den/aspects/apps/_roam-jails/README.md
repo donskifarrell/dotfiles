@@ -22,36 +22,48 @@ From this repository, in a **trusted host terminal**:
 
 ## Repository manifests
 
-`jail.nix` takes precedence. All fields are optional; without either file the default is a basic, network-isolated, read-only checkout.
+Select **Inspect folder** to load the settings. Without `jail.nix`, the project is read-only at
+`/workspace`. All network access, Nix and devenv are off. Edit the form and select **Review permissions**.
+The review shows each host directory and the effective permissions. Expand the generated file or
+technical details if needed. Returning to the form clears approval.
+
+Roam saves new settings in its own state by default. Select **Save to jail.nix** to write the
+project file on **Make**. Confirm replacement separately if a file exists. Unchanged files remain
+file-managed. A draft that differs from the file and is not saved uses Roam settings on refresh.
 
 ```nix
 {
-  name = "Sample";
-  packages = [ "python3" "ripgrep" "git" ];
-  readOnly = true;
+  name = "Research";
+  readOnly = false;
+  mounts = [
+    { source = "~/Documents/research"; }
+    { source = "~/Downloads/results"; target = "/results"; readOnly = false; }
+  ];
+  packages = [ "git" "ripgrep" "python313Packages.numpy" ];
+  network.internet = "host";
+  nix.enable = true;
+  devenv.enable = true;
 }
 ```
 
-When no `jail.nix` exists, the Make form offers **Add basic jail.nix**. It writes
-`name` from the folder, common packages and `readOnly = true`, then re-inspects and resets approval.
-The file takes precedence over any `devenv.nix`.
-The file alone does not create a machine; approve and **Make** does.
+Additional directories default to read-only at `/mnt/<folder-name>`. Use directories you own.
+Do not overlap mount sources or targets. Keep credentials and control sockets out of shared folders.
 
-To allow edits, set `readOnly = false;` and **Refresh jail → Approve and refresh** in the machine’s settings at its original place. A refresh checks the current project, profile and permissions, builds and probes the daemon before replacing the launcher. The machine ID stays the same. Finish work before approving. Server connections reset and workers reconnect on next use. Temporary files can be lost. No automatic reload. Mounts include nested files, sockets and submounts: keep the checkout free of credentials and host-control sockets. Never activate agent-edited dotfiles or run modified hooks on the host without review.
+Set `network.host`, `network.lan` and `network.tailscale` independently. The jail uses an HTTP(S)
+proxy, not the host network namespace. See [network limits](backend/README.md#network) before enabling it.
 
-If only `devenv.nix` exists we accept this narrow form (also `[ pkgs.git pkgs.ripgrep ]` without `with`):
+`devenv.enable` requires `devenv.nix` and enables Nix. The development shell runs inside the jail.
+Give it a writable checkout if it needs to update lock files or `.devenv`. Initial downloads need
+network access. Nix exposes the whole host store and keeps project builds between connections.
+See [Nix state](backend/README.md#nix-state) before running garbage collection.
 
-```nix
-{ pkgs, ... }: {
-  packages = with pkgs; [ git ripgrep ];
-}
-```
-
-This extracts **names**, not the locked devenv environment. Unsupported modules fail closed. Add a literal `jail.nix` beside complex devenv projects. Project code never runs in host evaluation. No host networking, persistent caches, additional mounts, shell hooks, environment variables, full devenv or Android SDK integration yet. Executables in the transitive package closure remain accessible. This is not an executable allowlist.
+For file-managed machines, edit the file and select **Refresh jail** in the machine settings.
+Check the permission changes. Finish running work before you select **Approve and refresh**.
+The plugin probes a new daemon before replacing the launcher. Connections reset. Temporary files can be lost.
 
 ## Optional Nix packaging
 
-The checkout backend resolves installed NixOS tools and a profile-installed Bubblewrap. To pin the backend and supply extra package names without declaring projects globally, use e.g. this expression in your own trusted flake:
+The packaged backend resolves dotted package names against the pinned nixpkgs input. It evaluates names before approval and realises outputs afterwards. The source backend uses installed tools unless you supply a trusted nixpkgs store path in `ROAM_JAIL_NIXPKGS`. To pin the backend and supply extra package names without declaring projects globally, use e.g. this expression in your own trusted flake:
 
 ```nix
 import ./roam-jails/default.nix {
@@ -68,7 +80,7 @@ Set `ROAM_JAIL_BACKEND` to the absolute resulting `bin/roam-jail` before startin
 - `./backend/test.sh`: disposable home, config mutation and replacement rejection, real read-only and writable daemons, tools and network namespace checks.
 - `./test/browser.sh`: needs Chromium and Playwright resolvable by Node (`NODE_PATH` can point at the Nix Playwright package's `lib/node_modules`). Starts and stops a temporary Pi, signs in locally, creates a jail through the browser and selects the project folder. No provider calls.
 
-Tested on Pi Roam 1.12.0 build 202612251826. The browser test does not exercise a model-driven worker session, all terminals/MCP paths, or adversarial cross-session access. Each daemon has its own home, scratch, network and process namespaces; only checkout edits are shared. Do not assume uploads or background services cross connections. Treat the host OS account, plugin sources, launchers, Pi database and any restored backups as trusted.
+Tested on Pi Roam 1.12.0 build 202612251826. The browser test does not exercise a model-driven worker session, all terminals/MCP paths, or adversarial cross-session access. Each daemon has its own home, scratch and process namespaces. Mounted directories and private project Nix state persist. Do not assume uploads or background services cross connections. Treat the host OS account, plugin sources, launchers, Pi database and any restored backups as trusted.
 
 ## Reuse in another Nix configuration
 
@@ -86,7 +98,5 @@ Optional `piRoam` must have the official installer layout with `pi-env`.
 Otherwise the backend resolves `pi-roam` from the NixOS profiles. Optional
 `profile` must contain plain `prompts/` and `skills/` directories safe to
 share read-only in every new jail. No auth, plugins or MCP files. Set `tools`
-to a set of trusted package outputs; the names replace the default catalogue.
-Use letters and digits for keys. Include `git`, `python3`, `ripgrep` for the
-sample. When running the unpackaged scripts on a system without `bwrap` in
+to a set of trusted package outputs; these names supplement the pinned package set. When running the unpackaged scripts on a system without `bwrap` in
 its profile, set `ROAM_JAIL_BWRAP` to its absolute Nix store executable.

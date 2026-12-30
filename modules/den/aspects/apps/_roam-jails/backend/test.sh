@@ -2,8 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 t=$(mktemp -d "$PWD/test.XXXXXXXX")
-trap 'rm -rf "$t"' EXIT
+trap 'chmod -R u+rwX "$t"; rm -rf "$t"' EXIT
 export HOME=$t
+python3 -B test_manifest.py
+python3 -B test_network.py
 p=$t/project
 mkdir "$p"
 reject() { if "$@" 2>/dev/null; then echo 'expected rejection' >&2; exit 1; fi; }
@@ -13,7 +15,7 @@ initial=$(inspect)
 echo "{ pkgs, ... }: { packages = with pkgs; [ git ripgrep ]; }" > "$p/devenv.nix"
 [[ $(inspect) != "$initial" ]]
 echo "{ pkgs, ... }: { enterShell = false; }" > "$p/devenv.nix"
-reject ./roam-jail inspect "$p"
+./roam-jail inspect "$p" | jq -e '.hasDevenv and (.config.devenv.enable | not)' >/dev/null
 ln -s /etc/passwd "$p/jail.nix"
 reject ./roam-jail inspect "$p"
 rm "$p/jail.nix"
@@ -25,55 +27,83 @@ ro=$(build "$(inspect)")
 sed -i s/true/false/ "$p/jail.nix"
 rw=$(build "$(inspect)")
 rm "$p/jail.nix"
-# add: no manifest -> basic jail.nix, then re-inspect shows hasJail.
-a=$t/add-project
-mkdir "$a"
-[[ $(./roam-jail inspect "$a" | jq -r .hasJail) == false ]]
-before=$(./roam-jail inspect "$a" | jq -r .digest)
-# Unbuilt source mode may not resolve every default tool from host profiles;
-# the built backend resolves them from the catalogue. Check the digest only
-# when add succeeds, and always check the written file.
-if after=$(./roam-jail add "$a" 2>/dev/null | jq -r .digest); then
-  [[ $before != "$after" ]]
-  [[ $(./roam-jail inspect "$a" | jq -r .hasJail) == true ]]
+mkdir "$t/docs" "$t/out"
+printf '{ mounts = [ {source = "~/docs";} {source = "~/out"; target = "/results"; readOnly = false;} ]; nix.enable = true; network.host = true; }' > "$p/jail.nix"
+cat > "$p/flake.nix" <<'NIX'
+{
+  outputs = { self }: {
+    checks.x86_64-linux.smoke = derivation {
+      name = "jail-flake-check";
+      system = "x86_64-linux";
+      builder = "/bin/sh";
+      args = [ "-c" "echo success > $out" ];
+    };
+  };
+}
+NIX
+nb=$(build "$(inspect)")
+# A replacement launcher must retain a private store across an approved refresh.
+refreshed=$(build "$(inspect)")
+for target in /nix/store /workspace/x /tmp /run /mnt/../run /mnt//a /; do
+  printf '{ mounts = [ { source = "~/docs"; target = "%s"; } ]; }' "$target" > "$p/jail.nix"
+  reject ./roam-jail inspect "$p"
+done
+printf '{ network.internet = "exit-node"; network.exitNode = "eachtrach"; }' > "$p/jail.nix"
+reject ./roam-jail inspect "$p"
+rm "$p/jail.nix"
+old=$(./roam-jail inspect "$p" '{}' true | jq -r .digest)
+echo '{}' > "$p/jail.nix"
+reject ./roam-jail build "$p" "$old" '{}' true
+edit=$(./roam-jail inspect "$p" '{"readOnly":false}' true | jq -r .digest)
+reject ./roam-jail build "$p" "$edit" '{"readOnly":false}' true
+grep -Fxq '{}' "$p/jail.nix"
+./roam-jail build "$p" "$edit" '{"readOnly":false}' true --replace >/dev/null
+grep -Fq 'readOnly = false;' "$p/jail.nix"
+mode=$(stat -c %a "$t/docs")
+chmod 711 "$t/docs"
+reject "$nb"
+chmod "$mode" "$t/docs"
+export CLIENT
+CLIENT=$(dirname "$(readlink -f "$(command -v pi-roam)")")/../node_modules/@earendil-works/pi-env/dist/index.js
+node --input-type=module - "$nb" "$refreshed" <<'JS'
+import assert from 'node:assert/strict';
+const {Connection, RemoteExecutionEnv}=await import(process.env.CLIENT);
+import {readFileSync} from "node:fs";
+async function probe(id, launcher = process.argv[2]) {
+ const connection=new Connection({command:[launcher]});
+ try {
+  await connection.info();
+  const env=new RemoteExecutionEnv({connection,id,cwd:'/workspace'});
+  const result=await env.exec(`exec >/results/${id}.log 2>&1; set -eux
+    test ! -e /nix/var/nix/daemon-socket/socket
+    test "$http_proxy" = http://127.0.0.1:3128
+    if touch /mnt/docs/file; then exit 1; fi
+    touch /results/file
+    if test "${id}" = restart; then test "$(cat /nix/var/persistent)" = ok; else echo ok > /nix/var/persistent; fi
+    test "$(nix eval --offline --expr '1 + 1')" = 2
+    nix flake check --offline --no-write-lock-file path:/workspace
+    nix-store --check-validity "$(dirname "$(dirname "$(command -v bash)")")"
+    nix build --impure --offline --no-link --print-out-paths --expr 'derivation { name="roam-jail-probe"; system=builtins.currentSystem; builder="/bin/sh"; args=["-c" "echo success > $out"]; }'
+  `,undefined,{});
+  console.log(result);
+  if (result.value.exitCode) console.log(readFileSync(process.env.HOME+"/out/"+id+".log","utf8"));
+  assert.equal(result.value.exitCode,0);
+ } finally { connection.close(); }
+}
+await Promise.all([probe('one'),probe('two')]);
+await new Promise(r=>setTimeout(r,1500));
+await probe('restart',process.argv[3]);
+JS
+if [[ $(uname -m) == x86_64 ]]; then
+  test "$(cat "$t"/.roam-jails/*/upper/*-jail-flake-check)" = success
 fi
-[[ -f "$a/jail.nix" ]]
-grep -Fxq '  name = "add-project";' "$a/jail.nix"
-grep -Fxq '  packages = [ "python3" "ripgrep" "git" "treefmt" "prek" "nix" "nixfmt" "statix" "nil" "nodejs" "file" "fd" "herdr-core" "chromium" "playwright-test" "playwright-mcp" "chrome-devtools-mcp" ];' "$a/jail.nix"
-grep -Fxq '  readOnly = true;' "$a/jail.nix"
-reject ./roam-jail add "$a"
-# add with only devenv.nix: jail.nix wins, devenv.nix left in place.
-d=$t/devenv-only
-mkdir "$d"
-echo '{ pkgs, ... }: { packages = with pkgs; [ git ]; }' > "$d/devenv.nix"
-./roam-jail add "$d" >/dev/null 2>&1 || true
-[[ -f "$d/jail.nix" && -f "$d/devenv.nix" ]]
-if ./roam-jail inspect "$d" >/dev/null 2>&1; then
-  ./roam-jail inspect "$d" | jq -e '.summary | contains("jail.nix (overrides devenv.nix)")' >/dev/null
-fi
-# enableNix is opt-in: summary shows the private store only when set.
-e=$t/enable-nix
-mkdir "$e"
-printf '{ name = "enable-nix"; packages = [ "git" ]; enableNix = true; }\n' > "$e/jail.nix"
-./roam-jail inspect "$e" | jq -e '.summary | contains("Private writable Nix store")' >/dev/null
-printf '{ name = "no-nix"; packages = [ "git" ]; }\n' > "$e/jail.nix"
-./roam-jail inspect "$e" | jq -e '(.summary | contains("Private writable Nix store")) | not' >/dev/null
-# enableNix build: private store/var are created and the db is seeded.
-nb=$t/nix-build
-mkdir "$nb"
-printf '{ name = "nix-build"; packages = [ "git" ]; enableNix = true; }\n' > "$nb/jail.nix"
-digest=$(./roam-jail inspect "$nb" | jq -er .digest)
-./roam-jail build "$nb" "$digest" >/dev/null
-id=$(printf '%s' "$nb" | sha256sum | cut -c1-16)
-test -d "$HOME/.roam-jails/nix-store-$id"
-test -d "$HOME/.roam-jails/nix-var-$id"
-test -f "$HOME/.roam-jails/nix-var-$id/nix/db/db.sqlite"
-# add with a too-long basename rejects, and writes nothing.
-long=$t/$(printf 'a%.0s' $(seq 1 65))
-mkdir "$long"
-reject ./roam-jail add "$long"
-test ! -e "$long/jail.nix"
-export CLIENT=$(dirname "$(readlink -f "$(command -v pi-roam)")")/../node_modules/@earendil-works/pi-env/dist/index.js
+test -f "$t/out/file"
+test ! -e "$t/docs/file"
+test "$(cat "$t"/.roam-jails/*/upper/*-roam-jail-probe)" = success
+if compgen -G "$t/.roam-jails/*/upper/*-bash*" >/dev/null; then exit 1; fi
+mv "$t/docs" "$t/old-docs"
+mkdir "$t/docs"
+reject "$nb"
 node --input-type=module - "$ro" "$rw" <<'JS'
 import assert from 'node:assert/strict';
 const {Connection, RemoteExecutionEnv}=await import(process.env.CLIENT);
