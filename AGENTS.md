@@ -200,9 +200,9 @@ the vault is the guest's only writable host view). Follow-ups + phone→agent/Te
 [docs/jailed-pi.md](docs/jailed-pi.md) — `pi` selects dotfiles, BBM, CAD (`~/dev/glasses-case`: openscad, uv+build123d wheels via an `LD_LIBRARY_PATH` uv wrapper, prusa-slicer CLI) or basic tooling from the launch directory. Full writable shared `~/.pi`; no host Nix daemon. Use scoite for full Nix builds or a separate trust boundary. Any dir under home/`/tmp` except home itself and secret stores (`~/.ssh`, `~/.gnupg`, `~/.config/sops`, keyrings + parents). **herdr-core socket + `hc` are bound in when a core runs, so `hc run` escapes the jail** (df's choice; no longer needed for delegation). Every jail also has headless Chromium + Playwright/Chrome DevTools MCP (temp profile, no host browser data) and full repo git (no ssh agent; worktrees under `<repo>/.worktrees/`).
 
 **Pi config** ([docs/pi.md](docs/pi.md)): `apps.ai-tools` copies `modules/den/aspects/apps/_pi/` into `~/.pi/agent` on
-every switch (copies, not symlinks: the jail sees only its own store closure) and jq-merges `_pi/settings.json`. Three
-subagents via Pi's bundled `subagent` example: scout (cheap search, `route/cheap`), ui-designer, fullstack, adversary
-(`route/standard`, other provider; defaults Sonnet 5.5 medium). Launcher gives each jail its own pi-fff LMDB slot (PID-2 collision). `_pi/packages/providers` = local pi-autoresume fork + usage polling/handoff. User goals
+every switch (copies, not symlinks: the jail sees only its own store closure) and jq-merges `_pi/settings.json`.
+CLI subagents use `route/frontier` except `local-worker`. Only Glimmer IQ3_S can run locally for delegation.
+Roam uses the shared delegation instructions, not CLI routes. Launcher gives each jail its own pi-fff LMDB slot (PID-2 collision). `_pi/packages/providers` = local pi-autoresume fork + usage polling/handoff. User goals
 live in `_pi/AGENTS.md`. Edit `_pi/`, never the copies.
 
 **Pi Roam** ([docs/pi-roam.md](docs/pi-roam.md)): `apps.pi-roam` packages the server. `apps.pi-roam-extensions`
@@ -210,6 +210,8 @@ installs trusted plugins and a generated CLI profile subset in `~/.config/pi`. E
 machines are separate from the CLI launcher. The packaged server requires opt-in for other inherited machines. The standalone `_roam-fff/` plugin
 runs native searches on the selected machine only. `_roam-llama-discovery/` supplies the local model provider.
 Remove its manual source before the first switch. See the migration order in `docs/pi-roam.md`. Use Refresh jail after profile or helper changes.
+Local jails use the restricted [jail manifest](modules/den/aspects/apps/_roam-jails/README.md#repository-manifests).
+They do not share the CLI jail network. See the [proxy and Nix store limits](modules/den/aspects/apps/_roam-jails/backend/README.md#network).
 
 ## Sandboxed microVMs for agents — `scoite` (abhaile)
 

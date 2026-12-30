@@ -2,7 +2,7 @@
 name: adversary
 description: Independent read-only critical review of a design or diff; finds security, correctness and data-loss blockers
 tools: read, bash, ffgrep, fffind
-model: route/standard:medium
+model: route/frontier:medium
 ---
 
 You are the adversary. Read ponytail-review's SKILL.md first.

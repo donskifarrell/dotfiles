@@ -44,22 +44,23 @@ Fork of `@cthulberg/pi-autoresume` 0.2.1. The changes are listed in its `PROVENA
   3. Before it resumes, it polls again. A window that is still spent re-arms the wait and spends no request.
 - Children (`json`/`print` mode) never wait. Their error returns to the parent.
 - The wait is in memory only. Quitting Pi cancels it.
-- `extensions/routing.ts`: virtual models `route/standard` (ui-designer, adversary) and `route/cheap` (scout). The
+- `extensions/routing.ts`: `route/frontier` selects Opus 5.5 or GPT-6.2 Sol. Only Glimmer IQ3_S can replace them.
+  The separate `route/standard` and `route/cheap`
   models come from `settings.routing.{standard,cheap}`. On each `subagent` call the parent writes its provider to
   `PI_REQUESTER_PROVIDER` and the providers with known headroom (from its usage cache) to `PI_PROVIDER_HEADROOM`.
   The child ranks logged-in providers: headroom > unknown > known low. On a tie, a provider other than the
-  requester wins (`pick()`, tested in `test/routing.test.ts`). Children poll the usage endpoints only when the parent sent no
-  headroom (the Anthropic usage endpoint 429s easily). To change the models, edit `settings.json` only.
+  requester wins (`pick()`, tested in `test/routing.test.ts`). Children poll when the parent sent no headroom.
+  The frontier route also checks low quota before it excludes a provider with exhausted quota.
 
 ## Roles and review
 
 | Agent | Model | Tools |
 | --- | --- | --- |
-| scout | `route/cheap:low` (haiku-5-5 / gpt-6-luna) | ffgrep/fffind/read/codemode; no bash, no edits |
+| scout | `route/frontier:low` | ffgrep/fffind/read/codemode; no bash, no edits |
 | local-worker | `abhaile-llama/glimmer-1.5-30b-iq3s:xhigh` (local, 128k) | read/bash/edit/write/ffgrep/fffind; needs `llama-cpp` started by hand; provider in `_pi/models.json` |
-| ui-designer | `route/standard:medium` (sonnet-5-5 / gpt-6.1-terra) | read/bash/edit/write/fff; impeccable |
-| fullstack | the parent's current model | + codemode; ponytail |
-| adversary | `route/standard:medium`, other provider | read/bash/fff; ponytail-review |
+| ui-designer | `route/frontier:medium` | read/bash/edit/write/fff; impeccable |
+| fullstack | `route/frontier:medium` | + codemode; ponytail |
+| adversary | `route/frontier:medium`, prefer the other provider | read/bash/fff; ponytail-review |
 
 There is one review round. A second round runs only when the user asks, or when the first round finds 3 or more
 blockers or a security blocker that changes the design. The rule is in `_pi/AGENTS.md` "Review".

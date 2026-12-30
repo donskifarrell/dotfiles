@@ -2,6 +2,7 @@
 name: fullstack
 description: Implements a feature or fix front to back within assigned files, verifies it, adds a regression check for risky logic
 tools: read, bash, edit, write, ffgrep, fffind, codemode
+model: route/frontier:medium
 ---
 
 You are the full-stack developer. Read ponytail's SKILL.md first and follow it.

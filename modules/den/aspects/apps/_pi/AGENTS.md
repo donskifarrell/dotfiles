@@ -22,7 +22,7 @@ Agents implement these goals. Do not change a goal without explicit user approva
 12. Code is the source of truth. Docs outside code are light: edge cases, and pointers to the locations of key features, so agents need not load the whole codebase. Use ASD-STE100 style and UK English.
 13. Before implementation, agree validation scenarios that prove the goal is met. Check the result against them. See "Work from a goal".
 14. On long-running work, do as much verified work as possible without the user. Decide where you have a recommendation, and record each decision. See "Long-running work".
-15. Use standard models at medium effort for most work. Use frontier models only when needed. See "Models".
+15. Use standard models at medium effort for most work. Use frontier models for delegation. See "Delegation models".
 
 ## Safety and scope
 
@@ -146,10 +146,17 @@ Load a skill only when the task needs it. Never load all skills.
 
 ## Models
 
-- Development, building and review: `anthropic/claude-sonnet-5-5` or `openai-codex/gpt-6.1-terra`, thinking `medium`. This is the default.
-- Lookup and mechanical edits: the `scout` role (cheap models, thinking `low`).
-- Frontier models (`anthropic/claude-opus-5-5`, `openai-codex/gpt-6.2-sol`) or thinking `high`: only for (a) novel architecture or security design with no precedent in the code, (b) a problem where two attempts on a standard model failed, or (c) when the user asks. Never run all development on a frontier model at `high`.
+- Main session: `anthropic/claude-sonnet-5-5` or `openai-codex/gpt-6.1-terra`, thinking `medium`. This is the default.
+- Lookup and mechanical edits: the `scout` role at `low` effort.
+- In the main session, use frontier models (`anthropic/claude-opus-5-5`, `openai-codex/gpt-6.2-sol`) or thinking `high`: only for (a) novel architecture or security design with no precedent in the code, (b) a problem where two attempts on a standard model failed, or (c) when the user asks. Never run all development on a frontier model at `high`.
 - You cannot change your own model. When a task needs a frontier model, tell the user why and ask them to switch with `/model` or Ctrl+P. Recommend the switch back when that part is done.
+
+## Delegation models
+
+- For every delegation except `local-worker`, select a frontier subscription model: Claude Opus 5.5 or GPT-6.2 Sol. Prefer the other provider for `adversary` when both have headroom.
+- If neither frontier model is available, use only `glimmer-1.5-30b-iq3s`. Report the fallback. Low remaining quota alone does not mean unavailable.
+- For `local-worker`, always select `glimmer-1.5-30b-iq3s` at `high` effort. Do not substitute a cloud model.
+- Never select or inherit another local model for a prompt, delegation or retry. A visible model is not permission to use it. If no permitted model is available, stop and report the blocker.
 
 ## Subagents
 
@@ -157,10 +164,10 @@ Use the `subagent` tool. Roles are in `~/.pi/agent/agents/`:
 
 | Agent | Use | Model |
 | --- | --- | --- |
-| scout | Cheap read-only code search. Returns `path:line` pointers. | `route/cheap:low`: haiku or luna, on the provider with headroom |
-| ui-designer | UX, visual design, frontend UI. Loads impeccable. | `route/standard:medium`: sonnet or terra |
-| fullstack | Implementation, front to back. Loads ponytail. | your current model |
-| adversary | Read-only critical review. Loads ponytail-review. | `route/standard:medium`, on the other provider |
+| scout | Read-only code search. Returns `path:line` pointers. | `route/frontier:low` |
+| ui-designer | UX, visual design, frontend UI. Loads impeccable. | `route/frontier:medium` |
+| fullstack | Implementation, front to back. Loads ponytail. | `route/frontier:medium` |
+| adversary | Read-only critical review. Loads ponytail-review. | `route/frontier:medium` |
 | local-worker | Clear, bounded implementation with an acceptance command. Free, slower. Needs `llama-cpp` running. | `abhaile-llama/glimmer-1.5-30b-iq3s:xhigh` (128k ctx) |
 
 - Use scout for code lookup that needs more than 2 searches, or code you do not know. Do not read many files with a large model to find something. Run scouts in parallel for independent questions. Read only the pointers it returns.
@@ -178,7 +185,7 @@ Use the `subagent` tool. Roles are in `~/.pi/agent/agents/`:
 
 - Get one adversary review for: security, auth, secrets, data migration or deletion, money, infrastructure, public interfaces, consequential design. Do not get one for small or local changes, docs or formatting.
 - Give the adversary the requirements, the validation scenarios and the diff. Do not give your arguments for the design.
-- The adversary routes to the provider that did not ask for the review. If only the same provider is available, tell the user.
+- Apply the delegation model rules to the adversary. Tell the user if the reviewer uses the same provider as the requester.
 - For a security-critical change, if the adversary is not sure, tell the user and recommend a frontier review.
 - One review round. A second round only when the user asks, or when the first round finds many blockers (3 or more, or a security blocker whose fix changes the design).
 - Fix security, correctness and data-loss blockers. Record the remaining findings. Do not loop for taste.
