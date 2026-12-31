@@ -14,6 +14,7 @@ of TASKS.md/GOAL.md, describe them as if live — read those as history. Nothing
 
 | Priority | Item | Status | Acceptance / next action |
 | --- | --- | --- | --- |
+| P1 | Enable Pi Roam on Android | Pending owner setup | [Verify the tailnet IP, add Porkbun credentials and enable the aspect](docs/pi-roam.md#android-over-tailscale). Check access with Tailscale on and off. |
 | P1 | Validate the packaged Local jail | Pending | Run the [jail checks](modules/den/aspects/apps/_roam-jails/README.md#validation) with the pinned plugin. Test a real devenv shell and the abhaile toplevel. Verify host GC and interrupted build recovery before relying on persistent stores. |
 | P2 | Test jail egress on abhaile | Pending | Check the proxy against controlled LAN and tailnet peers. Compare direct and host public egress while eachtrach is selected. Keep named exit requests blocked without enforceable peer pinning. |
 | P2 | Migrate llama.cpp discovery | Pending user switch | [Remove the manual source before activation](docs/pi-roam.md#migrate-llamacpp-discovery). Check one loaded provider and a saved model override after restart. |

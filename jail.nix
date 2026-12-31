@@ -1,5 +1,7 @@
 {
   name = ".dotfiles";
+  readOnly = false;
+  mounts = [ ];
   packages = [
     "python3"
     "ripgrep"
@@ -18,7 +20,17 @@
     "playwright-mcp"
     "chrome-devtools-mcp"
   ];
-  readOnly = false;
-  nix.enable = true;
-  network.internet = "host";
+  network = {
+    host = false;
+    lan = false;
+    tailscale = false;
+    internet = "host";
+    exitNode = "";
+  };
+  nix = {
+    enable = true;
+  };
+  devenv = {
+    enable = false;
+  };
 }

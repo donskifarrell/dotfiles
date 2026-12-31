@@ -79,4 +79,58 @@
       };
       config.home.packages = [ pi-roam ];
     };
+
+  den.aspects.services.pi-roam-tailnet.nixos =
+    { config, lib, ... }:
+    let
+      host = "pi.farrells.dev";
+      tailIP = "100.94.23.80";
+    in
+    {
+      sops.secrets.pi-roam-porkbun = {
+        sopsFile = inputs.self + "/secrets/abhaile.yaml";
+        key = "abhaile/pi-roam-porkbun";
+      };
+      security.acme = {
+        acceptTerms = true;
+        certs.${host} = {
+          dnsProvider = "porkbun";
+          environmentFile = config.sops.secrets.pi-roam-porkbun.path;
+        };
+      };
+
+      services.caddy = {
+        enable = true;
+        openFirewall = false;
+        # The scoite guests can reach host loopback. Keep the admin API off TCP.
+        globalConfig = ''
+          admin unix//run/caddy/admin.sock
+          auto_https disable_redirects
+        '';
+        virtualHosts.${host} = {
+          listenAddresses = [ tailIP ];
+          useACMEHost = host;
+          logFormat = null;
+          extraConfig = "reverse_proxy 127.0.0.1:8799";
+        };
+      };
+
+      # Retry if the tailnet address is not ready at boot.
+      systemd.services.caddy = {
+        after = [ "tailscaled-autoconnect.service" ];
+        startLimitIntervalSec = lib.mkForce 0;
+        serviceConfig = {
+          RuntimeDirectory = "caddy";
+          RuntimeDirectoryMode = "0700";
+          RestartPreventExitStatus = lib.mkForce "";
+          RestartSec = lib.mkForce "30s";
+        };
+      };
+
+      # Reject packets from other interfaces before the trusted VM bridges.
+      networking.firewall.extraCommands = ''
+        iptables -w -I nixos-fw ! -i tailscale0 -d ${tailIP} -p tcp --dport 443 -j DROP
+        iptables -w -I nixos-fw ! -i tailscale0 -d ${tailIP} -p udp --dport 443 -j DROP
+      '';
+    };
 }

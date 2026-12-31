@@ -63,6 +63,8 @@ in
 
       services.tailscale # tailscale peer
       services.tailscale.authkey # its aon-tailnet key from shared.yaml
+      # After the Porkbun and ACME steps in docs/pi-roam.md, uncomment this line.
+      services.pi-roam-tailnet
       # (a sub-aspect is not implied by its parent — both are listed)
       services.llm # llama.cpp vulkan+rocm on the RX 9070 (benchmarked on-box)
       services.syncthing # Obsidian vault <-> Android phone (docs/obsidian.md)

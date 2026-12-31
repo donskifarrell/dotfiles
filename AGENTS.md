@@ -205,6 +205,8 @@ CLI subagents use `route/frontier` except `local-worker`. Only Glimmer IQ3_S can
 Roam uses the shared delegation instructions, not CLI routes. Launcher gives each jail its own pi-fff LMDB slot (PID-2 collision). `_pi/packages/providers` = local pi-autoresume fork + usage polling/handoff. User goals
 live in `_pi/AGENTS.md`. Edit `_pi/`, never the copies.
 
+For Android access, follow [Android over Tailscale](docs/pi-roam.md#android-over-tailscale). Keep Pi on loopback.
+
 **Pi Roam** ([docs/pi-roam.md](docs/pi-roam.md)): `apps.pi-roam` packages the server. `apps.pi-roam-extensions`
 installs trusted plugins and a generated CLI profile subset in `~/.config/pi`. Edit `_pi/`, not the output. Local jail
 machines are separate from the CLI launcher. The packaged server requires opt-in for other inherited machines. The standalone `_roam-fff/` plugin

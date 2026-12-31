@@ -109,3 +109,66 @@ PATH="$server/bin:$PATH" TEST_MACHINE_POLICY=1 modules/den/aspects/apps/_roam-ja
 ```
 
 The browser test needs Chromium and Node with Playwright resolvable. It uses a temporary Pi and no model.
+
+## Android over Tailscale
+
+`services.pi-roam-tailnet` in `modules/den/aspects/apps/pi-roam.nix` runs Caddy on the Tailscale IPv4 address only.
+Caddy uses the default Pi instance on `127.0.0.1:8799`. Reserve that port for Pi, even when Pi stops.
+Any local process that takes the port can receive requests for Pi. The proxy stays up when Pi stops.
+
+### Set up abhaile
+
+1. Run these checks on abhaile. Confirm that Tailscale uses `100.94.23.80`.
+   If the address differs, change `tailIP` in the aspect. Stop if Serve or another service already uses port 443.
+
+   ```sh
+   tailscale ip -4
+   tailscale serve status
+   ss -lntu 'sport = :443'
+   ```
+
+2. In Porkbun DNS for `farrells.dev`, add an A record with host `pi` and the confirmed Tailscale IPv4 address.
+   Do not add a public IP or an AAAA record. The DNS record and certificate name are public.
+3. Create a Porkbun API key. Enable API access only for `farrells.dev` if possible.
+   The credentials can change DNS records. Keep them out of source files and shell history.
+4. From the repository root, open the encrypted file:
+
+   ```sh
+   sops secrets/abhaile.yaml
+   ```
+
+   Add this field under the existing `abhaile` key. Replace both values in the editor.
+
+   ```yaml
+   pi-roam-porkbun: |-
+     PORKBUN_API_KEY=REPLACE_WITH_API_KEY
+     PORKBUN_SECRET_API_KEY=REPLACE_WITH_SECRET_API_KEY
+   ```
+
+5. Review the [Let's Encrypt agreement](https://letsencrypt.org/repository/).
+   If you accept it, uncomment `services.pi-roam-tailnet` in `modules/den/hosts/abhaile.nix`.
+   This sets `security.acme.acceptTerms`. NixOS uses DNS-01 for issuance and renewal.
+6. Build and activate the configuration on abhaile:
+
+   ```sh
+   sudo nixos-rebuild switch --flake .#abhaile
+   systemctl status acme-pi.farrells.dev.service acme-order-renew-pi.farrells.dev.service caddy.service
+   ```
+
+7. Start Pi as usual. In the local browser, open **Public address** in Pi Settings.
+   Add `pi.farrells.dev` without a scheme or path. The first name also controls copied links.
+   Leave Radius remote access off. Do not enable Funnel.
+8. Enable Tailscale on Android. Open <https://pi.farrells.dev> in a private tab.
+   Check the certificate and the sign-in prompt. Use **Sign in from another device** on the desktop.
+   Keep the one-time link private. Bookmark the base URL only.
+
+### Check access and rollback
+
+- With Tailscale on, send a message from Android. Check that the reply streams and that localhost still works.
+- Turn Tailscale off. Try a new private tab on Wi-Fi, then on mobile data. Both connections must fail.
+- After a reboot, Pi must stay stopped until you start it. Expect a proxy error while Pi is stopped.
+- Compare `tailscale serve status` with the original output. Check an existing scoite forward.
+- If DNS fails only on Wi-Fi, check the resolver's DNS rebinding protection. Do not disable it globally.
+
+To remove access, comment out the aspect and rebuild. Remove the name from Pi Settings and the DNS record from Porkbun.
+Revoke the dedicated API key. Remove the encrypted field with SOPS.
