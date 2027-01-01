@@ -1,0 +1,42 @@
+.results {
+  line-height: 1.55;
+}
+.results [aria-expanded] {
+  display: block;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid currentColor;
+}
+
+.results [aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-weight: bold;
+}
+.results button {
+  cursor: pointer;
+  padding: 10px 6px;
+}
+
+.host {
+  padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+.host strong {
+  display: block;
+  font-size: 1.2em;
+}
+.host p {
+  font-weight: 600;
+  margin: 4px 0;
+}
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 10px 0;
+}
+.counts span {
+  font-variant-numeric: tabular-nums;
+}

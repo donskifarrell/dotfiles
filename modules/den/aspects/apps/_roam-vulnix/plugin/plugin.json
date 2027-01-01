@@ -1,0 +1,7 @@
+{
+  "name": "df.vulnix",
+  "title": "Vulnix",
+  "version": "0.1.0",
+  "description": "Review the daily NixOS vulnerability reports.",
+  "requires": ["pi.coding", "pi.sessions", "pi.harness"]
+}

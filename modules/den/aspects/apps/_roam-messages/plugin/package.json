@@ -1,0 +1,13 @@
+{
+  "name": "df-messages",
+  "version": "0.1.0",
+  "type": "module",
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "^1.12.0"
+  },
+  "private": true,
+  "description": "Move between your messages in the current conversation.",
+  "keywords": [
+    "pi-roam-plugin"
+  ]
+}

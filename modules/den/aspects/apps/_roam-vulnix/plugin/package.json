@@ -1,0 +1,16 @@
+{
+  "name": "df-vulnix",
+  "version": "0.1.0",
+  "type": "module",
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "^1.12.0"
+  },
+  "private": true,
+  "description": "Review the daily NixOS vulnerability reports.",
+  "keywords": [
+    "pi-roam-plugin"
+  ],
+  "exports": {
+    "./contract": "./contract.ts"
+  }
+}

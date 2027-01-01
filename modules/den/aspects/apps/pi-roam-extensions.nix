@@ -34,6 +34,8 @@
       };
       config = {
         programs.pi-roam.plugins = {
+          "df.messages" = ./_roam-messages/plugin;
+          "df.vulnix" = ./_roam-vulnix/plugin;
           "df.fff" = import ./_roam-fff {
             inherit pkgs;
             runtime = fff;

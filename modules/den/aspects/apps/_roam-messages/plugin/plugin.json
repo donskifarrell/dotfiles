@@ -1,0 +1,7 @@
+{
+  "name": "df.messages",
+  "title": "My messages",
+  "version": "0.1.0",
+  "description": "Move between your messages in the current conversation.",
+  "requires": ["pi.transcript", "pi.sessions", "pi.harness"]
+}
