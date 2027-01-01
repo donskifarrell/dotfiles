@@ -61,7 +61,8 @@ in
       secrets.abhaile # df/root password-hash secrets
       secrets.home # df's ~/.ssh + ~/.config/git files from shared.yaml
 
-      services.tailscale # tailscale peer
+      services.tailscale
+      services.tailscale.ingress
       services.tailscale.authkey # its aon-tailnet key from shared.yaml
       # After the Porkbun and ACME steps in docs/pi-roam.md, uncomment this line.
       services.pi-roam-tailnet
@@ -87,6 +88,55 @@ in
 
         # GNOME enables a second CPU power policy daemon by default.
         services.power-profiles-daemon.enable = false;
+
+        # Keep normal daemon access for wheel. Only root can change trust policy.
+        nix.settings.trusted-users = lib.mkForce [ "root" ];
+        security.sudo-rs = {
+          wheelNeedsPassword = lib.mkForce true;
+          extraConfig = "Defaults timestamp_timeout=15";
+        };
+
+        # Loopback and the two trusted VM bridges retain local SSH access.
+        services.openssh.openFirewall = lib.mkForce false;
+        programs.alvr.openFirewall = lib.mkForce false;
+        services.avahi = {
+          openFirewall = lib.mkForce false;
+          settings.server.allow-interfaces = [
+            "wlp8s0"
+            "scoitebr0"
+          ];
+        };
+        networking.firewall.interfaces = {
+          tailscale0 = {
+            # SSH, Pi HTTPS, BBM log and trace ingestion, Syncthing.
+            allowedTCPPorts = [
+              22
+              443
+              3101
+              4318
+              22000
+            ];
+            allowedUDPPorts = [
+              443
+              22000
+            ];
+          };
+          wlp8s0 = {
+            # ALVR, Syncthing and local discovery. Quest adds its own rules.
+            allowedTCPPorts = [
+              9943
+              9944
+              22000
+            ];
+            allowedUDPPorts = [
+              5353
+              9943
+              9944
+              21027
+              22000
+            ];
+          };
+        };
 
         environment.systemPackages = [ pkgs.vulnix ];
 

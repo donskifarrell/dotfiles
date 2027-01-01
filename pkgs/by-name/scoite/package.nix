@@ -1021,7 +1021,7 @@ let
         # LAN forwards point at an address the guest is about to stop
         # answering on; leaving them installed would silently DNAT traffic
         # into a black hole (or, after a lease change, into another sandbox).
-        ( load_config "$name" 2>/dev/null && lan_teardown ) || true
+        ( load_config "$name"; lan_teardown )
         systemctl --user stop "$(unit_of "$name").service" 2>/dev/null || echo "not running: $name"
       }
 
@@ -1033,7 +1033,7 @@ let
           dir=$STATE_ROOT/$name
           [ -d "$dir" ] || { echo "no such sandbox: $name"; continue; }
           # rm frees ADDR for reuse, so a tailnet door must not outlive it.
-          ( load_config "$name" 2>/dev/null && lan_teardown && tailnet_teardown ) || true
+          ( load_config "$name"; lan_teardown; tailnet_teardown )
           systemctl --user stop "$(unit_of "$name").service" 2>/dev/null || true
           # The runner out-link is a GC root; dropping the directory drops it,
           # so the guest closure becomes collectable again.
@@ -1556,7 +1556,10 @@ let
           || die "could not install the LAN forward for $lport"
       }
 
-      lan_del() { sudo scoite-lan del "$1" >/dev/null 2>&1 || true; }
+      # Keep the mapping and address if sudo fails, including on an expired ticket.
+      lan_del() {
+        sudo scoite-lan del "$1" || die "could not remove LAN forward $1; authenticate and retry"
+      }
 
       # LAN_PORTS / TAILNET_PORTS in the instance config: "guest:outer,…",
       # edited by variable name: `map_add LAN_PORTS 5173 5173`.
@@ -1584,7 +1587,9 @@ let
       # else this host forwards? All exposures land on one LAN address, so two
       # sandboxes cannot both own :5173 there.
       lan_port_taken() {
-        sudo scoite-lan list 2>/dev/null | grep -q "^scoite:$1:"
+        local forwards
+        forwards=$(sudo scoite-lan list) || die "could not check LAN forwards"
+        grep -q "^scoite:$1:" <<< "$forwards"
       }
 
       # Re-install every recorded forward. The guest's bridge address is

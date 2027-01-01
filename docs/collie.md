@@ -1,5 +1,7 @@
 # Collie — herdr on your phone, from a scoite sandbox
 
+Replace `example.ts.net` with your MagicDNS suffix.
+
 [Collie](https://colliepwa.dev) is a phone web app (PWA) that mirrors herdr panes: read agents, reply, dictate. Here it
 runs **only inside a `dev` scoite guest you enable it in** — never on abhaile — so it can only reach what that sandbox
 can reach.
@@ -10,7 +12,7 @@ phone (tailnet) ──https──▶ abhaile `tailscale serve` :<tport> ──�
 ```
 
 - The guest never joins the tailnet. abhaile's own `tailscale serve` is the front door, with its own tailnet cert
-  (`https://abhaile.tail8f3a60.ts.net:<tport>`).
+  (`https://abhaile.example.ts.net:<tport>`).
 - Every `dev` guest has the `collie` binary plus a machine config (`~/.collie/config.toml`, from
   `modules/den/aspects/dev/tools/collie.nix`): bind `10.0.2.15` (SLIRP), no `tailscale serve` of its own. Nothing
   listens until you run `collie start` in that guest, and nothing reaches it from the phone until you run
@@ -24,7 +26,7 @@ phone (tailnet) ──https──▶ abhaile `tailscale serve` :<tport> ──�
 
 ### Tailnet (admin console)
 
-1. <https://login.tailscale.com/admin/dns> → MagicDNS on → **Enable HTTPS**. This publishes `*.tail8f3a60.ts.net` names
+1. <https://login.tailscale.com/admin/dns> → MagicDNS on → **Enable HTTPS**. This publishes `*.example.ts.net` names
    to public Certificate Transparency logs. `scoite expose --tailnet` refuses to run until this is on.
 2. df must be tailscale operator (already true, a runtime pref; on a fresh abhaile: `sudo tailscale set --operator=df`).
 
@@ -44,7 +46,7 @@ Install the Tailscale app and sign in to the same tailnet.
 On **abhaile**:
 
 ```bash
-scoite expose bbm --tailnet 8787        # → https://abhaile.tail8f3a60.ts.net:8787
+scoite expose bbm --tailnet 8787        # → https://abhaile.example.ts.net:8787
 # a second sandbox needs its own tailnet port:
 # scoite expose other --tailnet --tailnet-port 8788 8787
 ```
@@ -53,8 +55,8 @@ In the **guest** (`scoite ssh bbm`, in a herdr pane). Use the tailnet port you j
 
 ```bash
 mkdir -p ~/.config/collie
-echo COLLIE_PUBLIC_HOSTS=abhaile.tail8f3a60.ts.net:8787 >> ~/.config/collie/.env
-echo COLLIE_PUBLIC_URL=https://abhaile.tail8f3a60.ts.net:8787 >> ~/.config/collie/.env
+echo COLLIE_PUBLIC_HOSTS=abhaile.example.ts.net:8787 >> ~/.config/collie/.env
+echo COLLIE_PUBLIC_URL=https://abhaile.example.ts.net:8787 >> ~/.config/collie/.env
 collie start        # writes + enables a systemd --user unit; picks herdr as the mux
 collie pair         # prints a QR + 8-char code, valid 10 minutes
 ```

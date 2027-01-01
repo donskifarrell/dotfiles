@@ -5,6 +5,22 @@ let
   s = c.services.crowdsec;
   cfg = s.settings.config;
 in
+assert c.networking.firewall.enable && c.networking.firewall.allowedTCPPorts == [ 22 ];
+assert !(builtins.elem "tailscale0" c.networking.firewall.trustedInterfaces);
+assert builtins.all
+  (port: builtins.elem port c.networking.firewall.interfaces.tailscale0.allowedTCPPorts)
+  [
+    80
+    9100
+    9464
+  ];
+assert c.boot.initrd.systemd.emergencyAccess == false;
+assert c.services.openssh.settings.DisableForwarding;
+assert !c.services.openssh.settings.PasswordAuthentication;
+assert !c.services.openssh.settings.KbdInteractiveAuthentication;
+assert c.services.openssh.settings.PermitRootLogin == "prohibit-password";
+assert f.bantime-increment.enable && f.bantime-increment.maxtime == "24h";
+assert f.jails.sshd.settings.maxretry == 3 && f.jails.sshd.settings.findtime == 600;
 assert f.enable && f.jails.sshd.enabled && f.jails.sshd.settings.port == "22";
 assert f.jails.sshd.settings.mode == "aggressive";
 assert builtins.all (ip: builtins.elem ip f.ignoreIP) [

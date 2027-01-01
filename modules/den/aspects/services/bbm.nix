@@ -502,12 +502,10 @@
           };
           dashboards.settings = {
             apiVersion = 1;
-            providers = [
-              {
-                name = "bbm";
-                options.path = inputs.bbm + "/docs/observability";
-              }
-            ];
+            providers = pkgs.lib.optional (!(inputs.bbm.recoveryOnly or false)) {
+              name = "bbm";
+              options.path = inputs.bbm + "/docs/observability";
+            };
           };
         };
       };

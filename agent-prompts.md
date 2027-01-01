@@ -88,7 +88,7 @@ GPU 2: AMD Raphael [Integrated]
 Memory: 40.39 GiB / 61.89 GiB (65%)
 Swap: 4.80 GiB / 30.94 GiB (15%)
 Disk (/): 425.50 GiB / 915.32 GiB (46%) - ext4
-Local IP (tailscale0): 100.94.23.80/32
+Local IP (tailscale0): <tailnet IPv4>/32
 Locale: en_GB.UTF-8
 ```
 

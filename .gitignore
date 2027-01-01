@@ -12,3 +12,10 @@ result
 .playwright-mcp/page-2026-12-27T23-05-19-486Z.yml
 .playwright-mcp/page-2026-12-27T23-05-20-037Z.yml
 .playwright-mcp/page-2026-12-27T23-05-20-551Z.yml
+
+# Machine-local permissions and private security reviews.
+.claude/settings.local.json
+.pi/workflow/tasks/dotfiles-audit.md
+.pi/workflow/tasks/host-hardening.md
+docs/dotfiles-security-audit.md
+docs/private-history-cleanup.md

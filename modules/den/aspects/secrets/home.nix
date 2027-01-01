@@ -10,7 +10,7 @@
 #
 # Derivation rules:
 #   /run/secrets name = yaml key with "/" -> "-"  (ssh/df_gh -> ssh-df_gh)
-#   mode              = ssh/* without _pub suffix -> 0600, else 0644
+#   mode              = public SSH keys use 0644. All other files use 0600.
 #   owner             = df (no group indirection; sops-nix orders after users)
 { inputs, ... }:
 let
@@ -44,7 +44,7 @@ in
     { lib, config, ... }:
     let
       secretName = key: lib.replaceStrings [ "/" ] [ "-" ] key;
-      isPrivate = key: lib.hasPrefix "ssh/" key && !lib.hasSuffix "_pub" key;
+      isPublicKey = key: lib.hasPrefix "ssh/" key && lib.hasSuffix "_pub" key;
     in
     {
       sops.secrets = lib.mapAttrs' (
@@ -53,7 +53,7 @@ in
           sopsFile = sharedFile;
           inherit key;
           owner = user;
-          mode = if isPrivate key then "0600" else "0644";
+          mode = if isPublicKey key then "0644" else "0600";
         }
       ) homeFiles;
 

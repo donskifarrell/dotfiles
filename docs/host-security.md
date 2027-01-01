@@ -41,3 +41,43 @@ An empty output list or recipe error means **unknown**, not fixed. Process mappi
 2. On eachtrach run `systemctl is-active fail2ban crowdsec`, `sudo fail2ban-client status sshd`, and `sudo fail2ban-client get sshd ignoreip`. Verify the jail is active and both tailnet ranges appear. To undo an accidental ban: `sudo fail2ban-client set sshd unbanip <IP>`.
 3. Run `sudo cscli collections list`, `sudo cscli lapi status`, `sudo cscli alerts list`, `systemctl list-timers crowdsec-update-hub.timer` and `ss -lnt`. Confirm the Linux/SSH collection is installed, LAPI authentication succeeds, and the API listens on loopback only. Check `journalctl -b -u crowdsec` for journal acquisition startup/errors and `journalctl -b -u sshd` for a new ordinary SSH login. `cscli metrics` is intentionally unavailable: in pinned CrowdSec 1.8.2 its HTTP server also exposes Go profiling. No alerts on a quiet host is normal. If setup failed, inspect `journalctl -u crowdsec-setup -u crowdsec -b`; check Hub connectivity before retrying setup. Do not enroll to resolve a Hub fetch error.
 4. From abhaile, open a **new** tailnet SSH session, check BBM, confirm the normal backup pull succeeds and verify exit-node egress. Run the closure scans above. Roll back the generation rather than opening a firewall port to troubleshoot.
+
+## Review desktop and VPS policy before activation
+
+Run from the repository root. Expect `true` from each evaluation. The [desktop recovery guide](disaster-recovery.md) gives the build without the private input.
+
+```bash
+nix eval --json .#nixosConfigurations.abhaile.config --apply "$(cat tools/test-workstation-security.nix)"
+nix eval --json .#nixosConfigurations.eachtrach.config --apply "$(cat tools/test-host-security.nix)"
+```
+
+The desktop requires a password for general sudo. The cache lasts 15 minutes in the same terminal. Use `sudo -k` to end it early. The wheel group can use the Nix daemon, but only root can change daemon trust. Projects that request additional caches need administrator approval. Before managing a guest with LAN forwards, run `sudo -v` in that terminal. Check `sudo scoite-lan list` after stopping it. If sudo refuses, the CLI stops before it discards the LAN mapping or frees the guest address. Authenticate and retry. The guest account policy is unchanged.
+
+The desktop permits SSH on the tailnet, loopback and trusted VM bridges. A VM is not isolated from host SSH. Keep desktop keys out of untrusted guests. The Wi-Fi rules apply to the interface, not a particular SSID. ALVR and Syncthing can still receive traffic on other networks using that interface. Review the [Syncthing socket change](obsidian.md#check-syncthing) before switching.
+
+The VPS keeps public key-only SSH and disables forwarding. Fail2ban starts with a one-hour ban after three matching failures in ten minutes. Repeat bans increase up to 24 hours. Keep a working session and the provider console open. Verify a new public login and a new tailnet login before ending the first session. The provider console uses the existing root account. Neither SSH nor the desktop LUKS prompt uses the initrd emergency password.
+
+The tailnet guard checks local TCP and UDP traffic in mangle INPUT before Tailscale's filter rules. It does not filter forwarded exit-node traffic or connections consumed inside tailscaled. Keep Tailscale grants and SSH policy restrictive. Limit telemetry access to approved senders. Unexpected services such as Taildrop may need additional ports. Check both IP families after activation and after a firewall reload:
+
+```bash
+sudo iptables -t mangle -S nixos-tailnet
+sudo ip6tables -t mangle -S nixos-tailnet
+sudo ss -lntup
+```
+
+Check that desktop LAN SSH fails, that authorised tailnet access works and that exit-node traffic still flows. Test ordinary `nix develop` and `sudo -k; sudo -v; sudo -n true` locally. Repeat the last non-interactive command after 16 idle minutes. Expect refusal. If access fails, use the previous boot generation or deploy rollback. Do not open a general firewall rule to compensate.
+
+## Audit OpenSnitch without changing its defaults
+
+On abhaile, open OpenSnitch Statistics. Review Rules for permanent allows and broad process or destination matches. Check Events for the corresponding connections. History depends on the UI's recording and retention settings. A rule does not prove a connection occurred.
+
+The daemon stores rules in `/var/lib/opensnitch/rules`. List enabled allow rules without printing command lines or destinations. Review daemon errors separately. Keep the output private.
+
+```bash
+sudo find -L /var/lib/opensnitch/rules -type f -name '*.json' -exec jq -r 'select(.enabled and .action == "allow") | [.duration, .name] | @tsv' {} +
+sudo journalctl -u opensnitchd --since '7 days ago' -p warning --no-pager
+```
+
+## Before publishing
+
+Run `python3 tools/check-public-tree.py` from the repository root after staging. Expect zero findings. This checks the index for common key formats, public IPv4 addresses in selected files, local permissions and raw hardware identifiers. It does not inspect history or guarantee that all secrets are absent. Review the staged diff privately.

@@ -96,7 +96,7 @@
 
         networking.firewall = {
           checkReversePath = "loose";
-          trustedInterfaces = [ "tailscale0" ];
+          # Each host lists its inbound tailnet services. Keep peer grants restrictive.
           allowedUDPPorts = [ 41641 ];
         };
 
@@ -148,14 +148,42 @@
         };
       };
 
-    # Tailscale tray applet for df's desktop session (parity with the old
-    # flake.homeModules.tailscale). This only reaches a user who *includes*
-    # `services.tailscale` (df does) — including the aspect on a host applies
-    # its nixos side only.
-    #
-    # The HM module just runs `tailscale systray` as a graphical-session user
-    # unit ordered after tray.target; GNOME needs the appindicator extension
-    # for a tray at all (services.gnome installs it).
+    # Tailscale can accept packets before nixos-fw in the filter table.
+    # Check local TCP and UDP first, without changing exit-node forwarding.
+    ingress.nixos =
+      { config, lib, ... }:
+      let
+        fw = config.networking.firewall;
+        iface = fw.interfaces.tailscale0;
+        allow =
+          proto: ports:
+          lib.optionalString (ports != [ ]) ''
+            ip46tables -t mangle -A nixos-tailnet -p ${proto} -m multiport --dports ${
+              lib.concatMapStringsSep "," toString (lib.unique ports)
+            } -j RETURN
+          '';
+        cleanup = ''
+          ip46tables -t mangle -D INPUT -i tailscale0 -j nixos-tailnet 2>/dev/null || true
+          ip46tables -t mangle -F nixos-tailnet 2>/dev/null || true
+          ip46tables -t mangle -X nixos-tailnet 2>/dev/null || true
+        '';
+      in
+      {
+        networking.firewall = {
+          extraStopCommands = cleanup;
+          extraCommands = ''
+            ${cleanup}
+            ip46tables -t mangle -N nixos-tailnet
+            ip46tables -t mangle -A nixos-tailnet -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+            ${allow "tcp" (fw.allowedTCPPorts ++ iface.allowedTCPPorts)}
+            ${allow "udp" (fw.allowedUDPPorts ++ iface.allowedUDPPorts)}
+            ip46tables -t mangle -A nixos-tailnet -p tcp -j DROP
+            ip46tables -t mangle -A nixos-tailnet -p udp -j DROP
+            ip46tables -t mangle -A INPUT -i tailscale0 -j nixos-tailnet
+          '';
+        };
+      };
+
     homeManager = {
       services.tailscale-systray.enable = true;
     };

@@ -109,8 +109,8 @@ Identities:
 Recipes:
 
 - **Add a home secret** (2 steps): add the key/value via `sops secrets/shared.yaml`, then one line in the `homeFiles`
-  map in `secrets/home.nix`. Derivation: `/run/secrets` name = key with `/`→`-`; `ssh/*` without `_pub` → mode 0600,
-  else 0644; owner df.
+  map in `secrets/home.nix`. Derivation: `/run/secrets` name = key with `/`→`-`; only public SSH keys use 0644.
+  All other files use 0600; owner df.
 - **Add a service secret**: declare `sops.secrets.<name> = { sopsFile; key; … }` in the consuming aspect.
 - **Add a host**: `ssh-to-age` its host key → add recipient + (if per-host secrets) creation rule to `.sops.yaml` →
   `sops updatekeys secrets/<file>.yaml` for every file it must read → include `secrets.sops` in the host.
@@ -128,6 +128,8 @@ Gotchas (easy to forget):
   needs something from shared.yaml, move that value to its own file rather than adding the recipient.
 
 ## Host security
+
+[Desktop recovery](docs/disaster-recovery.md) uses `tools/recovery` in place of the private BBM input. Do not deploy that override. The desktop requires sudo authentication with a 15-minute cache. Only root has Nix daemon trust. Host SSH permits tailnet and local VM access. The VPS retains public key-only SSH. Add new tailnet ports to the relevant host interface rules. In documentation, replace `example.ts.net` with the actual MagicDNS suffix.
 
 [Host security tools](docs/host-security.md): abhaile's daily `vulnix-scan` user timer scans both active closures locally; the dotfiles devshell menu also lists `vulnix`. Only eachtrach adds an SSH Fail2ban jail and a local-only CrowdSec detector; the latter must not claim BBM's port 8080.
 
@@ -154,8 +156,7 @@ Gotchas (easy to forget):
 - **`ssh eachtrach` needs `User root`** — the host declares no users. That block lives in `core.network.ssh`
   (`settings."eachtrach".User = "root"`), so it reaches `~/.ssh/config` only after a `nixos-rebuild switch` on abhaile.
 - Creating `/etc/ssh/ssh_host_ed25519_key` during the adoption also made **Tailscale SSH switch from its own
-  self-generated host key to the machine's real one**, so a stale `known_hosts` line for the raw tailnet ip
-  (`100.82.196.62`) caused a REMOTE HOST IDENTIFICATION HAS CHANGED warning. Cleared 2026-09-05 with `ssh-keygen -R`.
+  self-generated host key to the machine's real one**, so a stale `known_hosts` line for the tailnet IP caused a REMOTE HOST IDENTIFICATION HAS CHANGED warning. Cleared 2026-09-05 with `ssh-keygen -R`.
 - **Exit-node advertisement is `extraSetFlags`, never `extraUpFlags`.** `tailscaled-autoconnect` returns the moment the
   backend state is `Running`, so on an already-joined node an `extraUpFlags` entry is never applied. `extraSetFlags`
   becomes `tailscaled-set.service` — a `tailscale set …` that runs every activation and is idempotent.
@@ -212,6 +213,7 @@ installs trusted plugins and a generated CLI profile subset in `~/.config/pi`. E
 machines are separate from the CLI launcher. The packaged server requires opt-in for other inherited machines. The standalone `_roam-fff/` plugin
 runs native searches on the selected machine only. `_roam-llama-discovery/` supplies the local model provider.
 Remove its manual source before the first switch. See the migration order in `docs/pi-roam.md`. Use Refresh jail after profile or helper changes.
+See [Messages and Vulnix](docs/pi-roam.md#messages-and-vulnix) for the owner-only scan page and message shortcuts.
 Local jails use the restricted [jail manifest](modules/den/aspects/apps/_roam-jails/README.md#repository-manifests).
 They do not share the CLI jail network. See the [proxy and Nix store limits](modules/den/aspects/apps/_roam-jails/backend/README.md#network).
 
@@ -323,7 +325,7 @@ Gotchas (easy to forget):
 
 - The guest bridge binds **`10.0.2.15`** (SLIRP, `allow_non_loopback_bind`). On loopback, qemu's hostfwd could not
   reach it. On the `scoitebr0` address, other guests could.
-- `COLLIE_PUBLIC_HOSTS` must equal `abhaile.tail8f3a60.ts.net:<tailnet port>` exactly, port included. It is
+- `COLLIE_PUBLIC_HOSTS` must equal `abhaile.example.ts.net:<tailnet port>` exactly, port included. It is
   per-guest, in `~/.config/collie/.env`, never in the shared closure. `COLLIE_TRUSTED_USER` is ignored under
   `skip_serve`, so pairing is the gate.
 - Guests set `users.users.iosta.linger = true`. Without it, detaching herdr ends the ssh session, and the user manager
@@ -333,7 +335,7 @@ Gotchas (easy to forget):
 ## bbm — personal finance app on eachtrach
 
 **Full reference: [docs/bbm.md](docs/bbm.md)** — BBM (Go API + React SPA) from `~/dev/bbm`, tailnet-only at
-`http://eachtrach.tail8f3a60.ts.net`, behind caddy (`/bbm.*` → the API, everything else the SPA). Deploy with
+`http://eachtrach.example.ts.net`, behind caddy (`/bbm.*` → the API, everything else the SPA). Deploy with
 `bbm-deploy` (wraps deploy-rs; overrides the `bbm` flake input from a local checkout, so flake.lock is not rewritten per
 deploy). Own user/group `bbm`; a separate read-only `bbm-backup` account exists purely for abhaile's nightly pull into
 `/var/lib/bbm-backup`.
@@ -365,7 +367,7 @@ Gotchas (easy to forget):
 - **One Telegram token = one poller.** The `scoite-bbm` sandbox runs a dev server on the same token from
   `~/dev/bbm/.env` → `409 Conflict` on both. Give production its own bot.
 - Runs on plain **HTTP** over the tailnet (firewall, not binding, is the enforcement — `allowedTCPPorts = [ 22 ]` plus
-  tailscale's trusted interface). Moving to a real ts.net cert = `useTLS` in `services/bbm.nix` +
+  a tailnet-only HTTP rule). Moving to a real ts.net cert = `useTLS` in `services/bbm.nix` +
   `services.web.caddy.tailscale-tls`, and the tailnet HTTPS toggle must be on.
 - Testing public reachability **from abhaile is inconclusive** — abhaile uses eachtrach as its exit node, so a curl to
   its public IP goes down the tunnel and is accepted.

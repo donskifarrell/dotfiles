@@ -1,5 +1,7 @@
 # Pi Roam on abhaile
 
+Use the domain configured in the Pi Roam aspect instead of `example.org`.
+
 `apps.pi-roam` packages the server. The workstation also includes `apps.pi-roam-extensions`.
 The latter declares `programs.pi-roam.plugins` in Home Manager. Each key installs one directory
 under `~/.config/pi/plugins/`. Use the plugin manifest name as the key. Pi loads these trusted
@@ -118,7 +120,7 @@ Any local process that takes the port can receive requests for Pi. The proxy sta
 
 ### Set up abhaile
 
-1. Run these checks on abhaile. Confirm that Tailscale uses `100.94.23.80`.
+1. Run these checks on abhaile. Compare the IPv4 address with `tailIP` in the aspect.
    If the address differs, change `tailIP` in the aspect. Stop if Serve or another service already uses port 443.
 
    ```sh
@@ -127,9 +129,9 @@ Any local process that takes the port can receive requests for Pi. The proxy sta
    ss -lntu 'sport = :443'
    ```
 
-2. In Porkbun DNS for `farrells.dev`, add an A record with host `pi` and the confirmed Tailscale IPv4 address.
+2. In Porkbun DNS for `example.org`, add an A record with host `pi` and the confirmed Tailscale IPv4 address.
    Do not add a public IP or an AAAA record. The DNS record and certificate name are public.
-3. Create a Porkbun API key. Enable API access only for `farrells.dev` if possible.
+3. Create a Porkbun API key. Enable API access only for `example.org` if possible.
    The credentials can change DNS records. Keep them out of source files and shell history.
 4. From the repository root, open the encrypted file:
 
@@ -152,13 +154,13 @@ Any local process that takes the port can receive requests for Pi. The proxy sta
 
    ```sh
    sudo nixos-rebuild switch --flake .#abhaile
-   systemctl status acme-pi.farrells.dev.service acme-order-renew-pi.farrells.dev.service caddy.service
+   systemctl status acme-pi.example.org.service acme-order-renew-pi.example.org.service caddy.service
    ```
 
 7. Start Pi as usual. In the local browser, open **Public address** in Pi Settings.
-   Add `pi.farrells.dev` without a scheme or path. The first name also controls copied links.
+   Add `pi.example.org` without a scheme or path. The first name also controls copied links.
    Leave Radius remote access off. Do not enable Funnel.
-8. Enable Tailscale on Android. Open <https://pi.farrells.dev> in a private tab.
+8. Enable Tailscale on Android. Open <https://pi.example.org> in a private tab.
    Check the certificate and the sign-in prompt. Use **Sign in from another device** on the desktop.
    Keep the one-time link private. Bookmark the base URL only.
 
@@ -172,3 +174,18 @@ Any local process that takes the port can receive requests for Pi. The proxy sta
 
 To remove access, comment out the aspect and rebuild. Remove the name from Pi Settings and the DNS record from Porkbun.
 Revoke the dedicated API key. Remove the encrypted field with SOPS.
+
+## Messages and Vulnix
+
+After the switch, restart Pi. Check that `pi-roam plugin list` shows `df.messages` and `df.vulnix`.
+
+- Open a long reply in Coding. Press Alt+Shift+↑ twice to see your two latest messages. Press Alt+Shift+↓ to go forward. On a phone, use the arrows below the composer.
+- Open **Vulnix** in the Coding sidebar. Compare both hosts with the [daily reports](host-security.md). Refresh reads the reports again. It does not start a scan.
+- Only Pi owners can read the dashboard. The family plugin runs in all Pi instances for this system user. The assessment needs the dotfiles project and OpenAI provider in the default Pi. Check the [installation IDs](../modules/den/aspects/apps/_roam-vulnix/plugin/server.ts) if you recreate either.
+- **Assess with AI** sends all findings to GPT-6.2 Sol, including rows hidden by filters. It opens a private session. The [worker](../modules/den/aspects/apps/_roam-vulnix/plugin/worker.ts) blocks tools in that session. Keep the plugin active. The assessment cannot verify the running configuration or installed patches.
+
+Run the fixture tests with Node 24 or later:
+
+```bash
+node --test tests/roam-plugins.test.mjs
+```

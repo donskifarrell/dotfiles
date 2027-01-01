@@ -1,5 +1,7 @@
 # bbm on eachtrach
 
+Replace `example.ts.net` with your MagicDNS suffix.
+
 BBM — personal finance ledger. Go API + React SPA, tailnet-only, on the Hetzner VPS. App repo: `~/dev/bbm` (GitHub
 `donskifarrell/bbm`). Deployed 2026-09-05.
 
@@ -17,7 +19,7 @@ bbm.service (user bbm) ── ConnectRPC API + in-process feed scheduler
                                                    /var/lib/bbm-agent/
 ```
 
-- **One origin**: `http://eachtrach.tail8f3a60.ts.net`. The SPA is built with no `VITE_API_URL`, so it talks to whatever
+- **One origin**: `http://eachtrach.example.ts.net`. The SPA is built with no `VITE_API_URL`, so it talks to whatever
   origin served it → no CORS in practice.
 - **"Cron" is in-process.** `JOBS_MONITOR_INTERVAL` (5m) polls which feeds are due; each feed has its own
   `SYNC_INTERVAL` (default 6h, schema min 5m). One long-running unit, no systemd timer.
@@ -143,12 +145,11 @@ hand-written wrapper.
 
 Enforced by the firewall, not by binding:
 
-- `ts-input` (tailscale's own chain, runs first) accepts `tailscale0` + udp/41641.
-- `nixos-fw` then accepts only tailscale0, lo, ESTABLISHED, tcp/22, udp/41641, icmp-echo → everything else hits
-  `nixos-fw-log-refuse`. `allowedTCPPorts = [ 22 ]`.
+- The host allows TCP 22 and UDP 41641 globally. HTTP and monitoring ports are tailnet-only.
+- The mangle INPUT chain checks local tailnet traffic before Tailscale's filter rules. See [host security](host-security.md).
 
 **Testing this from abhaile is inconclusive** — abhaile selects eachtrach as its exit node, so
-`curl http://91.99.168.74/` routes down the tunnel (`ip route get` shows `dev tailscale0 table 52`), arrives on
+a request to the VPS public address routes down the tunnel (`ip route get` shows `dev tailscale0 table 52`), arrives on
 tailscale0 and is accepted. A real external check needs an off-tailnet vantage point.
 
 Caddy binds 0.0.0.0 on purpose: binding the tailnet address would make caddy's startup depend on tailscaled, turning a
@@ -158,15 +159,15 @@ transient hiccup into a failed activation, for nothing the firewall does not alr
 
 `services.bbm-monitoring-host` on abhaile runs Prometheus (15 s / 30 d), Grafana, Tempo and Loki. Grafana, Prometheus,
 abhaile's node exporter, Tempo's query API (`:3200`), Loki's API (`:3100`), and their distinct gRPC listeners
-(`127.0.0.1:9095` and `127.0.0.1:9096`) bind localhost. Tempo OTLP/HTTP (`:4318`) is reachable through trusted
+(`127.0.0.1:9095` and `127.0.0.1:9096`) bind localhost. Tempo OTLP/HTTP (`:4318`) is reachable through an interface rule on
 `tailscale0`; Caddy's `:3101` ingress proxies only the exact Loki push path to loopback `:3100` and returns 404 for all
-other paths. Prometheus scrapes prod `eachtrach.tail8f3a60.ts.net:{9464,9100}`, dev
+other paths. Prometheus scrapes prod `eachtrach.example.ts.net:{9464,9100}`, dev
 `scoite-bbm.local:{9464,9100}`, and local `localhost:9100`. Grafana provisions the BBM dashboard directory from the
 pinned BBM input (Grafana ignores its non-JSON files), with Prometheus/Tempo/Loki datasource UIDs and log-to-trace
 correlation; alert rules and Telegram are intentionally not provisioned.
 
 Eachtrach imports BBM's `bbm-observability` module: metrics/node exporter are restricted by its tailnet firewall, traces
-go to Tempo and journald goes to Loki through Caddy's push-only `http://abhaile.tail8f3a60.ts.net:3101/loki/api/v1/push`.
+go to Tempo and journald goes to Loki through Caddy's push-only `http://abhaile.example.ts.net:3101/loki/api/v1/push`.
 The shared `scoite-dev` closure keeps its base firewall disabled so qemu
 dynamic forwarded ports work; abhaile reaches node exporter and app metrics over the private `eth1` bridge.
 `scoite-bbm.local` is its stable mDNS target. LAN reach still requires explicit `scoite expose`. SLIRP lets that guest

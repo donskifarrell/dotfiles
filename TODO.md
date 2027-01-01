@@ -10,10 +10,18 @@ verification, not from this file. Names below are pre-rename (`sandvm`), kept as
 **omp and paseo were removed from the repo on 2026-09-08** (df moved to `pi` + `herdr`). Items 7 and 13 below, and much
 of TASKS.md/GOAL.md, describe them as if live — read those as history. Nothing still open depends on either.
 
+## Host hardening
+
+| Priority | Item | Status | Acceptance / next action |
+| --- | --- | --- | --- |
+| P1 | Test host access before switching | Pending review | Run the [policy checks](docs/host-security.md) and verify a second SSH session and console recovery. |
+| P1 | Rehearse a desktop restore | Pending owner test | Test the [recovery build](docs/disaster-recovery.md) without access to the private input. |
+
 ## Pi Roam
 
 | Priority | Item | Status | Acceptance / next action |
 | --- | --- | --- | --- |
+| P2 | Verify message navigation and Vulnix | Pending user switch | Check both [Roam plugins](docs/pi-roam.md#messages-and-vulnix) with a long reply and the daily reports. |
 | P1 | Enable Pi Roam on Android | Pending owner setup | [Verify the tailnet IP, add Porkbun credentials and enable the aspect](docs/pi-roam.md#android-over-tailscale). Check access with Tailscale on and off. |
 | P1 | Validate the packaged Local jail | Pending | Run the [jail checks](modules/den/aspects/apps/_roam-jails/README.md#validation) with the pinned plugin. Test a real devenv shell and the abhaile toplevel. Verify host GC and interrupted build recovery before relying on persistent stores. |
 | P2 | Test jail egress on abhaile | Pending | Check the proxy against controlled LAN and tailnet peers. Compare direct and host public egress while eachtrach is selected. Keep named exit requests blocked without enforceable peer pinning. |
@@ -74,9 +82,7 @@ What is still open is only part of the _hosted apps_ half:
 
 **Done 2026-09-05** — the first app landed. `services.web.caddy` was rewritten as a vhost-less base aspect (closing item
 12's orphan) and **bbm** ships on it as a native NixOS service, tailnet-only: see [docs/bbm.md](docs/bbm.md) and the
-`## bbm` section of CLAUDE.md. That also settled the firewall question — nothing needed re-opening, because
-`services.tailscale` already sets `trustedInterfaces = [ "tailscale0" ]`, so a port is tailnet-reachable without
-appearing in `allowedTCPPorts` (which is still `[ 22 ]`, i.e. public exposure unchanged).
+`## bbm` section of CLAUDE.md. The VPS firewall allows HTTP on the tailnet interface only.
 
 Still open:
 
@@ -240,7 +246,7 @@ Open:
 3. **Restore drill.** Never rehearsed. Take a `daily.*` from `/var/lib/bbm-backup`, restore into a scratch dir, point a
    local bbm at it, confirm the ledger and `data/` come back. Procedure in docs/bbm.md.
 4. **First real feed connect.** GoCardless has not been exercised on this host. Watch for it rejecting the `http://`
-   redirect URI (`http://eachtrach.tail8f3a60.ts.net/feeds/connect/complete?ref=…`); if it does, that forces the
+   redirect URI (`http://eachtrach.example.ts.net/feeds/connect/complete?ref=…`); if it does, that forces the
    ts.net-certificate work in item 2.
 5. **Two pre-existing bbm test failures**, unrelated to deployment and present on `main` before this work — worth fixing
    in the app repo, not here. `internal/db` `TestMigrationsDownWithLinkedFeedAndConsent`: migration 22 drops
@@ -455,7 +461,7 @@ port, microphone/Whistle on the phone, collie surviving herdr detach with linger
   - **Trap found the hard way**: `tailscale set --ssh=false` exits 1 without `--accept-risk=lose-ssh`, and raises the
     warning even when the caller is not on a Tailscale SSH session — that non-zero exit fails activation and rolls the
     deploy back. Both flags are in the aspect.
-  - Also cleared a stale `known_hosts` line for `100.82.196.62`: creating `/etc/ssh/ssh_host_ed25519_key` had made
+  - Also cleared a stale `known_hosts` line for the tailnet IP: creating `/etc/ssh/ssh_host_ed25519_key` had made
     Tailscale SSH swap its self-generated host key for the machine's real one.
   - Not done: eachtrach still has no browser-auth fallback by design; abhaile keeps Tailscale SSH.
 

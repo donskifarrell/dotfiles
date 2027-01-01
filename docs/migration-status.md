@@ -133,7 +133,7 @@ Mark each `[x]` with its commit sha when done.
   systemd-boot) -> MUST use `--install-bootloader` for the first switch. (2) ESP (500M) was 100% full: grub's
   /boot/kernels (282M) + /boot/grub (16M) + theme files overflowed systemd-boot's generation copies -> removed grub
   leftovers (freed ~300M), re-ran, completed. Activation ran sops OK. Rebooted: gen 92 den-built, systemd-boot, 0 failed
-  units, host id age1ggl…, df home secrets decrypt, tailscale re-registered & connected (100.94.23.80; staged authkey
+  units, host id age1ggl…, df home secrets decrypt, tailscale re-registered & connected (staged authkey
   not even needed). Both failed switch attempts were SAFE (bootloader install is before activation; runtime untouched
   until success).
 

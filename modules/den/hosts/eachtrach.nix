@@ -8,7 +8,7 @@
 # nixos-anywhere install of a new VM.)
 #
 # Headless: no users at all, root by key only. `deploy .#eachtrach` reaches it
-# over its PUBLIC ip, not the tailnet name — see modules/flake-parts/deploy.nix.
+# over its tailnet name — see modules/flake-parts/deploy.nix.
 { den, inputs, ... }:
 let
   # Same key as abhaile's root (df's ~/.ssh/aon.clan). Byte-identical to what
@@ -47,6 +47,7 @@ in
       # deliberately absent: that one reads shared.yaml, and secrets.eachtrach
       # supplies authKeyFile from the per-host file instead.
       services.tailscale
+      services.tailscale.ingress
       services.tailscale.exit-node
       # Tailscale SSH off: it intercepted port 22 on the tailnet and gated
       # every login behind the tailnet ACL (df denied, root behind a browser
@@ -71,10 +72,31 @@ in
           (inputs.self + "/hosts/eachtrach/disko.nix")
         ];
 
+        # BBM HTTP. Its monitoring module declares the two scrape ports.
+        networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 80 ];
+
+        # Preserve key-only public SSH, deploy-rs and the restricted backup command.
+        services.openssh.settings = {
+          DisableForwarding = true;
+          LoginGraceTime = 30;
+          MaxAuthTries = 5;
+          MaxStartups = "10:30:40";
+          LogLevel = "VERBOSE";
+        };
+
         # Only the public sshd needs bans; preserve deploy and backup via the tailnet.
         services.fail2ban = {
           enable = true;
-          jails.sshd.settings.mode = "aggressive";
+          bantime = "1h";
+          bantime-increment = {
+            enable = true;
+            maxtime = "24h";
+          };
+          jails.sshd.settings = {
+            mode = "aggressive";
+            maxretry = 3;
+            findtime = 600;
+          };
           ignoreIP = [
             "100.64.0.0/10"
             "fd7a:115c:a1e0::/48"
@@ -111,8 +133,7 @@ in
         # --- networking: preserve exactly what the live box does -----------
         #
         # eachtrach runs systemd-networkd + resolved with DHCP on enp1s0.
-        # Hetzner hands out a /32 address (91.99.168.74) whose default gateway
-        # (172.31.1.1) is outside that prefix and only reachable via a DHCP
+        # Hetzner hands out a /32 address. Its default gateway is outside that prefix and only reachable via a DHCP
         # option-121 link-scope route. That works today; re-deriving it — e.g.
         # by falling back to the NixOS default of dhcpcd — is a needless way to
         # lose the box on the next reboot.

@@ -196,6 +196,14 @@ in
             UV_LINK_MODE = "copy";
           };
       app =
+        if inputs.bbm.recoveryOnly or false then
+          pkgs.writeShellScriptBin "pi-bbm" ''
+            echo "The BBM profile requires a normal desktop build." >&2
+            exit 1
+          ''
+        else
+          bbmJail;
+      bbmJail =
         jail "pi-bbm"
           (
             bbm.packages

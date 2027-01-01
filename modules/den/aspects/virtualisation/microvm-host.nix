@@ -44,8 +44,7 @@
       # `scoite expose --lan` (TASKS.md S11) is the only thing that ever
       # reaches off this machine, and it needs root. Rather than give the CLI
       # privileges, root gets this one small, auditable verb. df has
-      # passwordless sudo (core.security), so the CLI just calls
-      # `sudo scoite-lan ...`.
+      # to authenticate with sudo before the CLI can add or remove a forward.
       #
       # iptables, not nft: abhaile's firewall, libvirt and tailscale are all
       # in the iptables world (`nft list ruleset` is empty here), and one
@@ -106,16 +105,20 @@
             del)
               [ $# -eq 2 ] || die "usage: scoite-lan del <lan-port>"
               lport=$2
-              # Delete by rule number, highest first, so earlier indices stay
-              # valid while the loop runs.
-              iptables -t nat -n --line-numbers --list "$CHAIN_PRE" 2>/dev/null \
-                | grep "scoite:$lport:" \
-                | awk '{print $1}' | sort -rn \
-                | while read -r n; do iptables -t nat -D "$CHAIN_PRE" "$n"; done
+              # A reboot can remove the chain. An empty result is success, a failed read is not.
+              iptables -w -t nat -n --line-numbers --list \
+                | awk -v chain="$CHAIN_PRE" -v tag="scoite:$lport:" '
+                    $1 == "Chain" { active = ($2 == chain) }
+                    active && index($0, tag) { print $1 }
+                  ' | sort -rn \
+                | while read -r n; do iptables -w -t nat -D "$CHAIN_PRE" "$n"; done
               ;;
             list)
-              iptables -t nat -n --list "$CHAIN_PRE" 2>/dev/null \
-                | grep -o 'scoite:[0-9]*:[0-9.]*:[0-9]*' || true
+              iptables -w -t nat -n --list \
+                | awk -v chain="$CHAIN_PRE" '
+                    $1 == "Chain" { active = ($2 == chain) }
+                    active && match($0, /scoite:[0-9]+:[0-9.]+:[0-9]+/) { print substr($0, RSTART, RLENGTH) }
+                  '
               ;;
             *)
               die "usage: scoite-lan add|del|list ..."

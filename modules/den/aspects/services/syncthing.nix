@@ -17,11 +17,14 @@
 # with the SAME folder id ("vault-main") — do not reuse this aspect there.
 {
   den.aspects.services.syncthing.nixos = {
+    # The GUI and REST API share a socket. Only the service user needs it.
+    systemd.services.syncthing.serviceConfig.RuntimeDirectoryMode = "0700";
+
     # Vault skeleton; syncthing, Obsidian and scoite all want it df-owned.
     systemd.tmpfiles.rules = [
-      "d /home/df/vaults 0755 df users -"
-      "d /home/df/vaults/main 0755 df users -"
-      "d /home/df/vaults/main/drop 0755 df users -"
+      "d /home/df/vaults 0700 df users -"
+      "d /home/df/vaults/main 0700 df users -"
+      "d /home/df/vaults/main/drop 0700 df users -"
     ];
 
     services.syncthing = {
@@ -29,8 +32,8 @@
       user = "df";
       group = "users";
       dataDir = "/home/df"; # configDir defaults to /home/df/.config/syncthing
-      openDefaultPorts = true; # TCP+UDP 22000 transfers, UDP 21027 discovery
-      # guiAddress: default 127.0.0.1:8384 (localhost-only; df is the only user)
+      openDefaultPorts = false; # The host selects the interfaces.
+      guiAddress = "/run/syncthing/gui.sock";
 
       settings = {
         options.urAccepted = -1; # no usage reporting
@@ -59,6 +62,8 @@
           ignorePatterns = [
             ".git"
             ".trash"
+            ".obsidian/plugins"
+            ".obsidian/community-plugins.json"
             ".obsidian/workspace.json"
             ".obsidian/workspace-mobile.json"
             ".obsidian/cache"

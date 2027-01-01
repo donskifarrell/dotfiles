@@ -32,7 +32,8 @@ HM's `programs.obsidian` can install community plugins declaratively, but they l
 vault's `.obsidian/`** — Syncthing can't represent those on Android, and the phone can't follow them. So HM only
 _registers_ the vault (`apps.obsidian` declares `vaults."vaults/main" = { }`, which merges an entry into
 `~/.config/obsidian/obsidian.json` and nothing else). Plugins are installed once through Obsidian's plugin browser as
-real files under `.obsidian/plugins/` and then sync to other desktops as ordinary vault content.
+real files under `.obsidian/plugins/`. Install plugins separately on each device. Syncthing ignores this directory
+and `community-plugins.json`. Review existing phone copies. An ignore rule does not remove them.
 
 ## Security model for the agent
 
@@ -73,11 +74,22 @@ real files under `.obsidian/plugins/` and then sync to other desktops as ordinar
    channel; never touch `.obsidian/`; do not `git push` (the host does).
 
 3. **Obsidian**: open the `vaults/main` vault once → Settings → Community plugins → install **Git** (obsidian-git).
-   Configure: auto commit-and-sync interval ~10 min, pull on startup. When the plugin later appears on the phone, use
-   its per-device "disable on this device" toggle (mobile git is slow and unnecessary — sync covers the phone).
+   Configure: auto commit-and-sync interval ~10 min, pull on startup. Keep Git on the desktop only.
 4. **Phone**: install Syncthing-Fork (F-Droid) + Obsidian mobile. Read the device ID (Settings → Show device ID), fill
    `devices.phone.id` and the folder's `devices = [ "phone" ]` in `modules/den/aspects/services/syncthing.nix`, switch,
    accept the share on the phone into a location Obsidian mobile can open, then open it as a vault.
+
+## Check Syncthing
+
+The GUI and API use a user-only Unix socket instead of a browser port. Check the GUI as df:
+
+```sh
+curl --fail --silent --show-error --unix-socket /run/syncthing/gui.sock http://syncthing.local/ -o /dev/null
+systemctl is-active syncthing syncthing-init
+```
+
+Expect a successful request and two active units. Check that a new note syncs to the phone.
+A new marker file under `.obsidian/plugins/` must stay local.
 
 ## Using the agent
 

@@ -1,5 +1,7 @@
 # `scoite` — sandboxed microVMs for coding agents
 
+Replace `example.ts.net` with your MagicDNS suffix.
+
 ## What this is
 
 `scoite` boots throwaway NixOS microVMs (microvm.nix, qemu) for coding agents to work in. A sandbox's _only_ writable
@@ -640,7 +642,7 @@ sandbox, to the rest of the network, and `scoite unexpose --lan <port>` closes i
 ## Exposing a service to the tailnet
 
 `scoite expose [<name>] --tailnet [--tailnet-port <n>] <port>` runs `tailscale serve --bg --https=<n>` on abhaile,
-proxying `https://abhaile.tail8f3a60.ts.net:<n>` (tailscale's cert; `<n>` defaults to `<port>`) to the instance's
+proxying `https://abhaile.example.ts.net:<n>` (tailscale's cert; `<n>` defaults to `<port>`) to the instance's
 loopback forward `127.x.y.1:<port>`, which it adds first if needed. The guest never joins the tailnet and needs no
 auth key. Built for [Collie](collie.md), and fine for any guest web app you want on the phone.
 
@@ -651,7 +653,7 @@ auth key. Built for [Collie](collie.md), and fine for any guest web app you want
   while the guest is down, and goes away only on `scoite unexpose --tailnet` or `scoite rm` (rm because it frees
   `ADDR` for reuse by a later sandbox).
 - A tailnet port already served to a different target is refused; pick another with `--tailnet-port`.
-- The guest sees requests with `Host: abhaile.tail8f3a60.ts.net:<n>` — apps with Host validation must allow exactly
+- The guest sees requests with `Host: abhaile.example.ts.net:<n>` — apps with Host validation must allow exactly
   that (Collie: `COLLIE_PUBLIC_HOSTS`).
 
 ## Memory: a ceiling, not a reservation
