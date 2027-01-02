@@ -1,5 +1,5 @@
-import type { Chat } from "./catalog.ts";
-import type { Settings } from "./contract.ts";
+import type { Chat } from "./catalog.js";
+import type { Settings } from "./contract.js";
 export const levels = [
   "minimal",
   "low",

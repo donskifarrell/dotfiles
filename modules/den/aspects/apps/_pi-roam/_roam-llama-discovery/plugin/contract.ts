@@ -13,7 +13,7 @@ import {
   type Static,
 } from "@earendil-works/pi-roam/v1";
 import { ModelProvider } from "@earendil-works/pi-roam/v1/providers";
-import { discovery } from "./plugin.ts";
+import { discovery } from "./plugin.js";
 export const name = "llama.cpp (auto)";
 export const provider = "df-llama-local";
 export const messages = discovery.messages({

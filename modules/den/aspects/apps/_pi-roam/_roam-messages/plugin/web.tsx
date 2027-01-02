@@ -25,8 +25,8 @@ import {
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import type { EntryId } from "@earendil-works/pi-durable";
 import { useEffect, useRef, useState } from "react";
-import { app } from "./plugin.ts";
-import { own, previous } from "./history.ts";
+import { app } from "./plugin.js";
+import { own, previous } from "./history.js";
 export default defineFacet((_, self) =>
   composerPart(self, {
     slot: "below",

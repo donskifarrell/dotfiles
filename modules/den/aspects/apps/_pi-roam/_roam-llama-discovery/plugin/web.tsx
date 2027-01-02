@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { defaults, knobs, levels } from "./tuning.ts";
-import type { Settings as Profile } from "./contract.ts";
+import { defaults, knobs, levels } from "./tuning.js";
+import type { Settings as Profile } from "./contract.js";
 import css from "./settings.module.css";
 import { Stack } from "@earendil-works/elanor-react";
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
@@ -17,7 +17,7 @@ import {
   ModelsRow,
   ModelsRefreshedRow,
 } from "@earendil-works/pi-roam/v1/web/providers";
-import { Local, name, messages } from "./contract.ts";
+import { Local, name, messages } from "./contract.js";
 const read = ["models", "modelsRefreshedAt", "offline", "profiles"] as const;
 function Settings({
   held,

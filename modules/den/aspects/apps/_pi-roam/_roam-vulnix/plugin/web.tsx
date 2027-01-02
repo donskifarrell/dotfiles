@@ -21,9 +21,9 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { useEffect, useState } from "react";
-import { app } from "./plugin.ts";
-import { Dashboard, labels as messages, type Report } from "./contract.ts";
-import { Results, promptFor } from "./results.tsx";
+import { app } from "./plugin.js";
+import { Dashboard, labels as messages, type Report } from "./contract.js";
+import { Results, promptFor } from "./results.js";
 const page = app.app("app");
 export default defineFacet((_, self) => {
   self.contribute(Translations, messages.translations);

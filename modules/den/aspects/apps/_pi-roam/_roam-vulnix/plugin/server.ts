@@ -14,8 +14,8 @@ import {
 } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
-import { Guard, Ready, Dashboard } from "./contract.ts";
-import { reports } from "./reports.ts";
+import { Guard, Ready, Dashboard } from "./contract.js";
+import { reports } from "./reports.js";
 
 const project = "01a2c968-f97e-74a9-a1ad-d0391154b281" as WorkspaceId;
 const model = {

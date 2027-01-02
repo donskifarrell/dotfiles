@@ -14,7 +14,7 @@ import {
   type Static,
   WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { app } from "./plugin.ts";
+import { app } from "./plugin.js";
 const ReportRow = obj({
   host: str(),
   time: nullable(num()),

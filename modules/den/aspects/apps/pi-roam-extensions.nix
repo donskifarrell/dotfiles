@@ -34,14 +34,14 @@
       };
       config = {
         programs.pi-roam.plugins = {
-          "df.messages" = ./_roam-messages/plugin;
-          "df.vulnix" = ./_roam-vulnix/plugin;
-          "df.fff" = import ./_roam-fff {
+          "df.messages" = ./_pi-roam/_roam-messages/plugin;
+          "df.vulnix" = ./_pi-roam/_roam-vulnix/plugin;
+          "df.fff" = import ./_pi-roam/_roam-fff {
             inherit pkgs;
             runtime = fff;
           };
-          "df.llama-discovery" = import ./_roam-llama-discovery { inherit pkgs; };
-          "df.jails" = import ./_roam-jails/plugin.nix {
+          "df.llama-discovery" = import ./_pi-roam/_roam-llama-discovery { inherit pkgs; };
+          "df.jails" = import ./_pi-roam/_roam-jails/plugin.nix {
             inherit pkgs profile;
             tools = jailTools;
             helpers = [ fff ];

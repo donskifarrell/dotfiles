@@ -2,7 +2,7 @@ import { open, stat } from "node:fs/promises";
 import { constants } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import type { Report } from "./contract.ts";
+import type { Report } from "./contract.js";
 
 const hosts = ["abhaile", "eachtrach"];
 function findings(rows: unknown): Report["findings"] {

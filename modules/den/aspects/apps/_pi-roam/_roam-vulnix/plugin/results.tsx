@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Report } from "./contract.ts";
+import type { Report } from "./contract.js";
 import styles from "./results.module.css";
 const levels = ["Critical", "High", "Medium", "Low", "None", "Unknown"];
 function severity(n: number | null) {

@@ -14,7 +14,7 @@ import {
   SessionHarness,
   thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
-import { Guard, Ready } from "./contract.ts";
+import { Guard, Ready } from "./contract.js";
 export default defineFacet((host, self) => {
   thingHarness(self, Guard, (things) =>
     things.some((t) => t.depth === 0)

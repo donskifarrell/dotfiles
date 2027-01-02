@@ -2,7 +2,7 @@ import { defineFacet } from "@earendil-works/pi-roam/v1";
 import { openAICompletionsApi } from "@earendil-works/pi-roam/v1/worker";
 import { thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ModelProviderCode } from "@earendil-works/pi-roam/v1/worker/providers";
-import { Local, name, provider } from "./contract.ts";
+import { Local, name, provider } from "./contract.js";
 export default defineFacet((_host, self) => {
   thingHarness(self, Local);
   self.contribute(ModelProviderCode, [

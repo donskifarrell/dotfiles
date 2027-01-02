@@ -27,10 +27,10 @@ import {
   modelRows,
   setPromptCache,
 } from "@earendil-works/pi-roam/v1/server/providers";
-import { defaults, tune } from "./tuning.ts";
-import { Profiles, Local, name, provider } from "./contract.ts";
-import { discovery } from "./plugin.ts";
-import { discover, type Chat } from "./catalog.ts";
+import { defaults, tune } from "./tuning.js";
+import { Profiles, Local, name, provider } from "./contract.js";
+import { discovery } from "./plugin.js";
+import { discover, type Chat } from "./catalog.js";
 
 const cache = discovery.thingValue(Local, "prompt-cache", {
   version: 1,
