@@ -137,9 +137,29 @@ function Arrows({
   }, []);
   const back = known ?? (extra?.before === before ? extra.id : undefined);
   function arrow(id: EntryId | undefined, step: number) {
-    if (!id) return null;
     const up = step === 1,
       label = up ? "Previous message of mine" : "Next message of mine";
+    const glyph = up ? "↑" : "↓";
+    const style = {
+      display: "inline-grid",
+      placeItems: "center",
+      minWidth: 40,
+      minHeight: 40,
+      fontSize: 20,
+      color: "inherit",
+      textDecoration: "none",
+    };
+    if (!id)
+      return (
+        <button
+          type="button"
+          disabled
+          aria-label={label}
+          style={{ ...style, opacity: 0.45 }}
+        >
+          {glyph}
+        </button>
+      );
     return (
       <TranscriptEntryLink
         session={session}
@@ -151,16 +171,9 @@ function Arrows({
             href={href}
             data-pi-roam-reactivate=""
             data-direction={up ? "ArrowUp" : "ArrowDown"}
-            title={`${label} (Alt+Shift+${up ? "↑" : "↓"})`}
+            title={`${label} (Alt+Shift+${glyph})`}
             aria-label={label}
-            style={{
-              display: "inline-grid",
-              placeItems: "center",
-              minWidth: 40,
-              minHeight: 40,
-              color: "inherit",
-              textDecoration: "none",
-            }}
+            style={style}
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
               if (!known && up) setTrail([...trail, id]);
@@ -168,7 +181,7 @@ function Arrows({
               setIndex(index + step);
             }}
           >
-            {up ? "↑" : "↓"}
+            {glyph}
           </a>
         )}
       </TranscriptEntryLink>
@@ -176,7 +189,10 @@ function Arrows({
   }
   const failed = !known && extra?.before === before && extra.failed;
   return back || index > 0 || failed || current ? (
-    <span ref={ref}>
+    <span
+      ref={ref}
+      style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
+    >
       My messages {arrow(back, 1)}
       {arrow(trail[index - 1], -1)}
       {failed && (

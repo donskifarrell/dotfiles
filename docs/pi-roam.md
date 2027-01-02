@@ -179,7 +179,7 @@ Revoke the dedicated API key. Remove the encrypted field with SOPS.
 
 After the switch, restart Pi. Check that `pi-roam plugin list` shows `df.messages` and `df.vulnix`.
 
-- Open a long reply in Coding. Press Alt+Shift+↑ twice to see your two latest messages. Press Alt+Shift+↓ to go forward. On a phone, use the arrows below the composer.
+- Open a long reply in Coding. Press Alt+Shift+↑ twice to see your two latest messages. Press Alt+Shift+↓ to go forward. On desktop and mobile, you can also use the arrows below the composer. A dimmed arrow means there is no message in that direction.
 - Open **Vulnix** in the Coding sidebar. Compare both hosts with the [daily reports](host-security.md). Refresh reads the reports again. It does not start a scan.
 - Only Pi owners can read the dashboard. The family plugin runs in all Pi instances for this system user. The assessment needs the dotfiles project and OpenAI provider in the default Pi. Check the [installation IDs](../modules/den/aspects/apps/_roam-vulnix/plugin/server.ts) if you recreate either.
 - **Assess with AI** sends all findings to GPT-6.2 Sol, including rows hidden by filters. It opens a private session. The [worker](../modules/den/aspects/apps/_roam-vulnix/plugin/worker.ts) blocks tools in that session. Keep the plugin active. The assessment cannot verify the running configuration or installed patches.

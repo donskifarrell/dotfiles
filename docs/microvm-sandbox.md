@@ -644,7 +644,7 @@ sandbox, to the rest of the network, and `scoite unexpose --lan <port>` closes i
 `scoite expose [<name>] --tailnet [--tailnet-port <n>] <port>` runs `tailscale serve --bg --https=<n>` on abhaile,
 proxying `https://abhaile.example.ts.net:<n>` (tailscale's cert; `<n>` defaults to `<port>`) to the instance's
 loopback forward `127.x.y.1:<port>`, which it adds first if needed. The guest never joins the tailnet and needs no
-auth key. Built for [Collie](collie.md), and fine for any guest web app you want on the phone.
+auth key. Fine for any guest web app you want on the phone.
 
 - Needs tailnet HTTPS certificates on (admin console → DNS) and df as tailscale operator — both runtime state, not
   nix. The CLI refuses with a pointer when HTTPS is off.
@@ -654,7 +654,7 @@ auth key. Built for [Collie](collie.md), and fine for any guest web app you want
   `ADDR` for reuse by a later sandbox).
 - A tailnet port already served to a different target is refused; pick another with `--tailnet-port`.
 - The guest sees requests with `Host: abhaile.example.ts.net:<n>` — apps with Host validation must allow exactly
-  that (Collie: `COLLIE_PUBLIC_HOSTS`).
+  that.
 
 ## Memory: a ceiling, not a reservation
 
